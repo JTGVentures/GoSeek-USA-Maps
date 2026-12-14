@@ -8,7 +8,7 @@
   });
   document.querySelectorAll('[data-download-note]').forEach(function (note) {
     if (!live) note.textContent = 'The download link goes live at launch. Windows 10 and 11.';
-    else if (cfg.version) note.textContent = 'Version ' + cfg.version + ' for Windows 10 and 11. About 170 MB, plus the maps you choose.';
+    else if (cfg.version) note.textContent = 'Version ' + cfg.version + ' for Windows 10 and 11. About 150 MB, plus the maps you choose.';
   });
   // The GPS receiver: the button says Coming soon until a store link is set in config.js.
   var buy = document.querySelector('[data-receiver]');

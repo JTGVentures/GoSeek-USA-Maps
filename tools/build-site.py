@@ -40,7 +40,7 @@ CLOSING = '''
   <section class="closing">
     <h2>Maps that work when nothing else does</h2>
     <a class="btn" href="download" data-download>Download for Windows</a>
-    <p class="fine" data-download-note>Windows 10 and 11. About 170 MB, plus the maps you choose.</p>
+    <p class="fine" data-download-note>Windows 10 and 11. About 150 MB, plus the maps you choose.</p>
   </section>'''
 
 PAGES = {}
@@ -56,7 +56,7 @@ PAGES['index'] = dict(
     <p class="lead">GoSeek Offline Maps is a map app for Windows that keeps working when the internet does not. Directions, search, your pins and your routes all live on your computer and nowhere else.</p>
     <div class="cta">
       <a class="btn" href="download" data-download>Download for Windows</a>
-      <p class="fine" data-download-note>Windows 10 and 11. About 170 MB, plus the maps you choose.</p>
+      <p class="fine" data-download-note>Windows 10 and 11. About 150 MB, plus the maps you choose.</p>
     </div>
     {shot('hero', 'GoSeek Offline Maps showing the Colorado mountains in night colors, with saved pins for water, fuel and a cabin, and a planned route running west from Denver.', 'shot hero-shot', lazy=False)}
   </section>
@@ -326,7 +326,7 @@ PAGES['download'] = dict(
     <p class="lead">One installer for Windows 10 and 11. No account to create.</p>
     <div class="cta">
       <a class="btn" href="#" data-download>Download for Windows</a>
-      <p class="fine" data-download-note>Windows 10 and 11. About 170 MB, plus the maps you choose.</p>
+      <p class="fine" data-download-note>Windows 10 and 11. About 150 MB, plus the maps you choose.</p>
     </div>
   </section>
 
@@ -348,7 +348,7 @@ PAGES['download'] = dict(
     <h2>Questions</h2>
     <details><summary>Which places does it cover?</summary><p>Street-level maps, directions and address search cover the United States: all 50 states, DC, Puerto Rico and the U.S. Virgin Islands. Zoomed out, you can still see the whole globe with countries, cities and terrain.</p></details>
     <details><summary>Does it need the internet at all?</summary><p>Only to download the app and the maps you choose. After that you can stay offline for good. Updating maps later is up to you.</p></details>
-    <details><summary>How much space do the maps take?</summary><p>The app with its starter map is about 350 MB installed. A few states are usually around 1 GB. The whole United States is roughly 15 to 20 GB. The app shows the size and your free disk space before it downloads anything.</p></details>
+    <details><summary>How much space do the maps take?</summary><p>The app with its starter map is about 375 MB installed. A few states are usually around 1 GB. The whole United States is roughly 15 to 20 GB. The app shows the size and your free disk space before it downloads anything.</p></details>
     <details><summary>Windows says the publisher is unknown. Is that expected?</summary><p>Yes, for now. This early build is not yet signed with a publisher certificate. On the Windows warning, choose More info, then Run anyway. If your PC has Smart App Control turned on, it blocks unsigned apps completely until the signed version is out.</p></details>
     <details><summary>Where does the map data come from?</summary><p>Street-level maps come from OpenStreetMap, the open map built by millions of contributors. The starter map and terrain come from Natural Earth. Both are open data.</p></details>
     <details><summary>Is there live traffic, or business hours and reviews?</summary><p>No. Those need a constant internet connection, which is the opposite of what this app is for.</p></details>
