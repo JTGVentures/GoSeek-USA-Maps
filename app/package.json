@@ -1,0 +1,34 @@
+{
+  "name": "offline-maps",
+  "productName": "GoSeek Offline Maps",
+  "version": "0.3.5",
+  "description": "GoSeek Offline Maps. Offline maps for the United States. Everything stays on this computer.",
+  "main": "main/main.js",
+  "private": true,
+  "author": "JTG Ventures",
+  "scripts": {
+    "build": "node tools/build-renderer.mjs",
+    "start": "npm run build && electron .",
+    "package:win": "node tools/package-win.mjs",
+    "installer:win": "node tools/build-installer.mjs"
+  },
+  "devDependencies": {
+    "@electron/asar": "^4.3.4",
+    "@electron/fuses": "^2.1.3",
+    "@resvg/resvg-js": "^2.6.2",
+    "all-the-cities": "^3.1.0",
+    "electron": "^45.7.0",
+    "esbuild": "^0.28.2",
+    "lucide-static": "^1.91.0",
+    "resedit": "^3.1.1",
+    "zipcodes": "^8.0.0"
+  },
+  "dependencies": {
+    "@fontsource/archivo": "^5.3.1",
+    "@fontsource/atkinson-hyperlegible-next": "^5.3.1",
+    "@protomaps/basemaps": "^5.7.2",
+    "maplibre-gl": "^6.22.0",
+    "mgrs": "^2.2.0",
+    "pmtiles": "^4.5.0"
+  }
+}

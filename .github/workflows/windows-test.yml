@@ -1,0 +1,78 @@
+# Builds the Windows installer and tests it, and the app, on a real Windows machine.
+# Run it from the Actions tab (Run workflow), or push to a branch whose name starts with "ci/".
+name: Windows test
+on:
+  workflow_dispatch:
+  push:
+    branches: ['ci/**']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: sudo apt-get update && sudo apt-get install -y nsis
+      - working-directory: app
+        run: |
+          npm ci
+          node --expose-gc tools/test/download-memory.js
+          PIECES=2000 node --expose-gc tools/test/download-memory.js
+          node tools/test/download-resume.js assets/overview.pmtiles
+          node tools/test/zip-areas.js
+          node tools/package-win.mjs
+          node tools/build-installer.mjs
+      # The real Census Bureau file. It needs their server to answer, so a failure here does not block the build.
+      - name: ZIP code areas from the Census Bureau
+        continue-on-error: true
+        working-directory: app
+        run: node tools/test/zip-areas.js --real
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: release/GoSeek-Offline-Maps-Setup-*.exe
+          retention-days: 7
+  app-on-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - working-directory: app
+        shell: pwsh
+        run: |
+          npm ci
+          npm run build
+          node tools/test/zip-areas.js
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $env:OM_TEST_SCRIPT = 'tools/dev/harness.js'
+          $env:OM_SCENARIO = 'tools/dev/ci-smoke.js'
+          $env:OFFLINE_MAPS_DATA = "$env:RUNNER_TEMP\om-data"
+          $env:OM_SHOTS = "$env:RUNNER_TEMP\om-shots"
+          $env:OM_RESULT = "$env:RUNNER_TEMP\om-result.json"
+          node node_modules/electron/cli.js . --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\om-log.txt"
+          if (!(Test-Path $env:OM_RESULT)) { Write-Error 'The app did not finish its test run'; exit 1 }
+          $r = Get-Content $env:OM_RESULT | ConvertFrom-Json
+          Write-Host "passed: $($r.passed.Count)  failed: $($r.failed.Count)"
+          $r.passed | ForEach-Object { Write-Host "PASS $_" }
+          $r.failed | ForEach-Object { Write-Host "FAIL $_" }
+          if ($r.failed.Count -gt 0) { exit 1 }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-test-output
+          path: |
+            ${{ runner.temp }}/om-shots
+            ${{ runner.temp }}/om-log.txt
+          retention-days: 7
+  installer-on-windows:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: installer, path: installer }
+      - shell: pwsh
+        run: ./app/tools/dev/ci-installer.ps1 -Setup (Get-ChildItem installer\*.exe | Select-Object -First 1).FullName

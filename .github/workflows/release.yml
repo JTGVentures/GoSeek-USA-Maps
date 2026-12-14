@@ -1,0 +1,29 @@
+# Builds the Windows installer and publishes it as a GitHub Release, which is what the
+# website's download button points to. Run it from the Actions tab, or push a branch named release/<anything>.
+name: Publish release
+on:
+  workflow_dispatch:
+  push:
+    branches: ['release/**']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: sudo apt-get update && sudo apt-get install -y nsis
+      - working-directory: app
+        run: |
+          npm ci
+          node tools/package-win.mjs
+          node tools/build-installer.mjs
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./app/package.json').version")
+          FILE="release/GoSeek-Offline-Maps-Setup-$VERSION.exe"
+          if gh release view "v$VERSION" >/dev/null 2>&1; then gh release upload "v$VERSION" "$FILE" --clobber
+          else gh release create "v$VERSION" "$FILE" --target "$GITHUB_SHA" --title "GoSeek Offline Maps $VERSION" --notes "Windows installer. This early build is not code signed yet, so Windows shows a warning before it runs."; fi

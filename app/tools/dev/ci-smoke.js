@@ -1,0 +1,87 @@
+// A short run of the real app for the Windows test machine. No downloaded maps are needed.
+// Used by .github/workflows/windows-test.yml through tools/dev/harness.js.
+'use strict';
+const fs = require('node:fs');
+const crypto = require('node:crypto');
+const path = require('node:path');
+const os = require('node:os');
+
+module.exports = async (t) => {
+  const passed = []; const failed = [];
+  const check = (name, ok, extra = '') => { (ok ? passed : failed).push(name + (ok || !extra ? '' : ' [' + extra + ']')); console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra ? '  [' + extra + ']' : '')); };
+  const done = () => { if (process.env.OM_RESULT) fs.writeFileSync(process.env.OM_RESULT, JSON.stringify({ passed, failed })); };
+  try {
+    t.win.setBounds({ x: 0, y: 0, width: 1400, height: 900 }); await t.sleep(800);
+    check('runs on this system', true, process.platform + ' ' + process.arch);
+    await t.waitFor(`document.querySelector('.setup-card')`, 15000);
+    await t.shot('01-setup');
+    await t.clickText('Get started');
+    await t.js(`document.querySelector('.agree input').click(); 1`); await t.clickText('Agree and continue'); await t.clickText('Continue'); await t.sleep(300);
+    check('storage page shows the data folder', (await t.js(`document.querySelector('.folder-line').innerText`)).includes('om-data'));
+    await t.clickText('Continue'); await t.sleep(400);
+    check('no maps are picked for the user', await t.js(`[...document.querySelectorAll('.setup-card button')].find(b => b.textContent === 'Continue').disabled`));
+    await t.js(`document.querySelector('input[name=maps]').click(); 1`); await t.sleep(300);
+    await t.js(`[...document.querySelectorAll('.state-grid input')][31].click(); 1`); await t.sleep(200);
+    check('size estimate shows', /1 state picked, about/.test(await t.js(`document.querySelector('.size-tally').textContent`)));
+    await t.js(`[...document.querySelectorAll('input[name=maps]')].pop().click(); 1`); await t.sleep(200); await t.clickText('Continue');
+    await t.js(`(() => { const b = document.querySelector('.setup-card .agree input'); if (b && b.checked) b.click(); })(); 1`);
+    await t.clickText('Open the map'); await t.sleep(900);
+    check('setup finishes', !(await t.js(`!!document.querySelector('.setup-card')`)));
+    check('the map starts on the whole country', Math.abs((await t.js(`window.__omMap.getZoom()`)) - 3.6) < 0.5);
+    await t.view(-96.5, 38.6, 4); await t.shot('02-map');
+    check('the map draws', (await t.js(`window.__omMap.loaded() && window.__omMap.queryRenderedFeatures().length`)) > 20);
+    // search the built-in place list
+    await t.js(`document.querySelector('#search-input').focus(); 1`); await t.type('#search-input', 'albany'); await t.sleep(1500);
+    check('search finds a city', /Albany/.test(await t.js(`document.querySelector('#results').innerText`)));
+    await t.js(`document.querySelector('#btn-clear').click(); document.querySelector('#search-input').blur(); 1`); await t.sleep(300);
+    // pin
+    await t.mapClick(-98.0, 39.5); await t.sleep(900); await t.clickText('Save', '#sheet'); await t.sleep(800);
+    check('a pin is saved to disk', t.store.listPlaces().length === 1);
+    await t.click('.sheet-head .icon-btn'); await t.sleep(300);
+    // a hand-drawn route (no street map on this machine)
+    await t.click('#btn-route'); await t.sleep(600);
+    await t.mapClick(-100, 40); await t.mapClick(-95, 38); await t.sleep(700);
+    check('a route can be drawn', /mi/.test(await t.js(`(document.querySelector('.totals') || { innerText: '' }).innerText`)));
+    await t.clickText('Save route'); await t.sleep(800);
+    check('a route is saved to disk', t.store.listRoutes().length === 1);
+    await t.click('.sheet-head .icon-btn'); await t.sleep(300); await t.shot('03-route');
+    check('the how-to guide is built in', (await t.js(`fetch('./guide.html').then(r => r.text()).then(x => x.includes('How to use GoSeek Offline Maps'))`)) === true);
+    // location: the lock, then the real call to Windows (a test machine usually has location off, which is a valid answer)
+    check('location is locked before setup', (await t.js(`window.om.call('location:get')`)).reason === 'locked');
+    const secret = crypto.randomBytes(9).toString('base64');
+    const made = await t.js(`window.om.call('location:setup', ${JSON.stringify(secret)})`);
+    check('location password can be set and gives a recovery code', /^([A-Z2-9]{4}-){4}[A-Z2-9]{4}$/.test(made.recoveryCode));
+    check('location stays off after setup until it is turned on', (await t.js(`window.om.call('location:get')`)).reason === 'locked');
+    check('a wrong password does not turn it on', !(await t.js(`window.om.call('location:unlock', 'not-the-password', { source: 'wifi', minutes: 15 })`)).ok);
+    const on = await t.js(`window.om.call('location:unlock', ${JSON.stringify(secret)}, { source: 'wifi', minutes: 15 })`);
+    check('the password turns it on with Wi-Fi for 15 minutes', on.ok && on.status.unlocked && on.status.source === 'wifi' && Math.abs((on.status.until - Date.now()) / 60000 - 15) < 1);
+    const pos = await t.js(`window.om.call('location:get')`);
+    console.log('location answer:', JSON.stringify(pos));
+    check('Windows answers the location request', pos.ok === true || ['denied', 'unknown'].includes(pos.reason), JSON.stringify(pos));
+    // USB receiver: the real search of this computer's COM ports. A test machine has no receiver, and the app must say so.
+    await t.js(`window.__gps = []; window.om.on('location:gps', (g) => window.__gps.push(g.state)); 1`);
+    const usb = await t.js(`window.om.call('location:use', { source: 'usb' })`);
+    check('switches to the USB receiver while on', usb.ok && usb.status.source === 'usb');
+    let gps = [];
+    for (let i = 0; i < 180; i++) { gps = await t.js(`window.__gps`); if (gps.some((g) => g !== 'searching')) break; await t.sleep(500); }
+    console.log('usb receiver search:', gps.join(' > '));
+    // the receiver search is built for Windows; elsewhere the app must say it cannot read one
+    const want = process.platform === 'win32' ? ['no-receiver', 'no-signal-from-ports'] : ['unsupported'];
+    check('the USB search finishes and reports no receiver', gps.some((g) => want.includes(g)), gps.join(' > '));
+    check('the box on the map says so', /No GPS receiver found|Nothing plugged in is sending GPS data|could not be read on this computer/.test(await t.js(`document.querySelector('#loc-box').innerText`)));
+    await t.js(`window.om.call('location:lock')`);
+    check('location turns off', (await t.js(`window.om.call('location:get')`)).reason === 'locked' && (await t.js(`document.querySelector('#loc-box').hidden`)));
+    // saving files: a PDF page and a picture of the map
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'om-save-')); process.env.OM_TEST_SAVE_DIR = outDir;
+    const pdf = await t.js(`window.om.call('file:savePdf', { defaultName: 'test page.pdf', html: '<!doctype html><html><body><h1>GoSeek</h1><p>Test page</p></body></html>' })`);
+    check('a PDF page is written', !!pdf && fs.existsSync(pdf) && fs.readFileSync(pdf).subarray(0, 5).toString() === '%PDF-', pdf ? String(fs.statSync(pdf).size) : 'none');
+    const shot = await t.js(`window.om.call('capture:grab', { x: 200, y: 150, width: 400, height: 300 })`);
+    const png = await t.js(`window.om.call('capture:savePng', { id: '${shot.id}', defaultName: 'test map.png' })`);
+    check('a picture of the map is written', !!png && fs.existsSync(png) && fs.readFileSync(png).subarray(1, 4).toString() === 'PNG' && shot.width >= 400, JSON.stringify(shot));
+    const withImg = await t.js(`window.om.call('file:savePdf', { defaultName: 'test map.pdf', landscape: true, html: '<!doctype html><html><body><img src="om://mem/${shot.id}.png"></body></html>' })`);
+    check('a PDF with the map picture is written', !!withImg && fs.statSync(withImg).size > 3000, withImg ? String(fs.statSync(withImg).size) : 'none');
+    await t.js(`window.om.call('capture:drop', '${shot.id}')`);
+    check('no renderer errors', t.logs.length === 0, t.logs.slice(0, 3).join(' | '));
+  } catch (e) { check('test run completed', false, String(e && e.message ? e.message : e)); }
+  done();
+};

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' om: data: blob:; font-src 'self'; connect-src 'self' om:; worker-src 'self' blob:; child-src 'self' blob:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GoSeek Offline Maps</title>
+<link rel="stylesheet" href="./vendor/maplibre-gl.css">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div id="map" aria-label="Map"></div>
+
+<div id="left">
+  <div id="searchbar" role="search">
+    <button id="btn-menu" class="bar-btn" title="Your saved pins and routes" aria-label="Saved pins and routes"></button>
+    <input id="search-input" type="text" placeholder="Search places, pins or coordinates" autocomplete="off" spellcheck="false" aria-label="Search">
+    <button id="btn-clear" class="bar-btn" title="Clear" aria-label="Clear search" hidden></button>
+    <span class="bar-divider"></span>
+    <button id="btn-route" class="bar-btn accent" title="Plan a route: set a start, stops and a finish" aria-label="Plan a route"></button>
+  </div>
+  <div id="results" hidden></div>
+  <div id="sheet" hidden></div>
+</div>
+
+<div id="chips"></div>
+<div id="top-right"></div>
+<button id="dl-status" hidden></button>
+<div id="controls"></div>
+<div id="bottom-left"><div class="brand on-map" aria-label="GoSeek Offline Maps"><img src="./app-icon.png" alt=""><span class="word">GoSeek</span></div><button id="offline-pill" title="The map is not using the internet. Click for details."></button></div>
+<div id="attribution"><button id="attr-btn" title="Map data credits">© OpenStreetMap, Natural Earth</button></div>
+<div id="hud" hidden></div>
+<div id="context-menu" hidden></div>
+<div id="toasts" aria-live="polite"></div>
+<div id="modal-root"></div>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>

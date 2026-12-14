@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="gs-shield" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5D8BFF"/>
+      <stop offset="1" stop-color="#2F5FE8"/>
+    </linearGradient>
+    <linearGradient id="gs-border" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#A9C0FF"/>
+      <stop offset="1" stop-color="#6E97FF"/>
+    </linearGradient>
+  </defs>
+  <!-- GoSeek master mark: shield (protection) + broken status ring with dot (seeking / status / G) -->
+  <path d="M256 46 L432 102 V250 C432 368 350 440 256 472 C162 440 80 368 80 250 V102 Z" fill="url(#gs-shield)" stroke="url(#gs-border)" stroke-width="14" stroke-linejoin="round"/>
+  <path d="M256 78 L402 125 V248 C402 348 334 410 256 439 C178 410 110 348 110 248 V125 Z" fill="none" stroke="#FFFFFF" stroke-opacity=".25" stroke-width="5"/>
+  <path d="M 173.3 230.4 A 84 84 0 1 0 241.4 162.3" fill="none" stroke="#FFFFFF" stroke-width="22" stroke-linecap="round"/>
+  <circle cx="196.6" cy="185.6" r="24" fill="#FFFFFF"/>
+</svg>

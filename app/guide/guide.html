@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to use GoSeek Offline Maps</title>
+<style>
+  :root { --bg: #f6f7f9; --card: #ffffff; --ink: #16202e; --ink2: #4c5a6e; --line: #dde2ea; --accent: #2f6fe8; --soft: #e9f0ff; --ok: #1c9954; --warn: #a15c00; --warnbg: #fff4dd; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #12151b; --card: #1b2029; --ink: #eef1f6; --ink2: #a9b3c3; --line: #2c3442; --accent: #6ea0ff; --soft: #1d2a44; --ok: #4cc98a; --warn: #f2c26b; --warnbg: #33290f; } }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 20px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; }
+  .wrap { display: grid; grid-template-columns: 250px minmax(0, 760px); gap: 48px; max-width: 1120px; margin: 0 auto; padding: 36px 28px 80px; }
+  nav { position: sticky; top: 24px; align-self: start; max-height: calc(100vh - 48px); overflow: auto; font-size: 15px; }
+  .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; }
+  .brand img { width: 40px; height: 40px; }
+  .brand b { font-size: 23px; letter-spacing: -.02em; }
+  .brand span { display: block; font-size: 13px; color: var(--ink2); margin-top: -4px; }
+  nav a { display: block; padding: 6px 10px; border-radius: 8px; color: var(--ink2); text-decoration: none; }
+  nav a:hover { background: var(--soft); color: var(--ink); }
+  h1 { font-size: 38px; line-height: 1.12; letter-spacing: -.025em; margin: 0 0 10px; }
+  .lead { font-size: 19px; color: var(--ink2); margin: 0 0 26px; max-width: 60ch; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 26px 30px 22px; margin: 0 0 22px; }
+  h2 { font-size: 25px; letter-spacing: -.015em; margin: 0 0 8px; }
+  h3 { font-size: 18px; margin: 22px 0 4px; }
+  p { margin: 8px 0; max-width: 66ch; }
+  ol, ul { padding-left: 24px; margin: 8px 0; max-width: 66ch; }
+  li { margin: 5px 0; }
+  figure { margin: 18px 0 8px; }
+  figure img { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); display: block; }
+  figcaption { font-size: 14px; color: var(--ink2); margin-top: 6px; }
+  kbd { font: 600 13px/1 "Segoe UI", system-ui, sans-serif; padding: 3px 7px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); white-space: nowrap; }
+  .tip, .note { border-radius: 12px; padding: 12px 16px; margin: 14px 0; max-width: 66ch; }
+  .tip { background: var(--soft); }
+  .note { background: var(--warnbg); color: var(--ink); }
+  .note b { color: var(--warn); }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 16px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--ink2); font-weight: 600; font-size: 14px; }
+  footer { color: var(--ink2); font-size: 14px; padding: 8px 4px; }
+  @media (max-width: 860px) { .wrap { grid-template-columns: 1fr; gap: 12px; padding: 22px 16px 60px; } nav { position: static; max-height: none; } nav .links { display: flex; flex-wrap: wrap; gap: 2px 6px; } h1 { font-size: 30px; } section { padding: 20px 18px; } }
+  @media print { body { background: #fff; font-size: 12pt; } nav .links { display: none; } .wrap { display: block; padding: 0; } section { border: 0; padding: 0 0 8pt; break-inside: avoid-page; } figure img { max-width: 80%; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="Contents">
+  <div class="brand"><img src="{{logo}}" alt=""><div><b>GoSeek</b><span>Offline Maps {{version}}</span></div></div>
+  <div class="links">
+    <a href="#start">Getting started</a>
+    <a href="#map">Moving around the map</a>
+    <a href="#search">Search and addresses</a>
+    <a href="#pins">Pins, notes and photos</a>
+    <a href="#directions">Directions and routes</a>
+    <a href="#measure">Measuring distance</a>
+    <a href="#capture">Capture a picture</a>
+    <a href="#maps">Downloading maps</a>
+    <a href="#location">Find my location</a>
+    <a href="#data">Your data and backups</a>
+    <a href="#privacy">Privacy</a>
+    <a href="#keys">Keyboard and touch</a>
+    <a href="#help">If something goes wrong</a>
+  </div>
+</nav>
+<main>
+  <h1>How to use GoSeek Offline Maps</h1>
+  <p class="lead">A map of the United States that lives on your computer and keeps working with no internet. This guide walks through everything the app does. It is a file on your computer too, so you can read it offline or print it.</p>
+
+  <section id="start">
+    <h2>Getting started</h2>
+    <p>The first time the app opens, a short setup takes you through six pages:</p>
+    <ol>
+      <li><b>Welcome.</b> What the app is.</li>
+      <li><b>Terms.</b> Read them and tick the box to continue.</li>
+      <li><b>Preferences.</b> Dark or light, miles or kilometers, and how coordinates are written.</li>
+      <li><b>Storage.</b> The folder where your pins, routes, photos and downloaded maps are kept.</li>
+      <li><b>Maps.</b> Pick some states or the whole country. An estimated size updates as you tick states.</li>
+      <li><b>Ready.</b> Opens the map.</li>
+    </ol>
+    <figure><img src="{{img:setup-maps}}" alt="The Maps page of setup with states ticked and an estimated download size."><figcaption>The size shown while you choose is an estimate. The exact size is checked and shown before anything downloads.</figcaption></figure>
+    <p>A starter map of the whole country is built in, so the app is usable right away. Street-level detail, directions and address search need a downloaded map of the area.</p>
+    <div class="tip">You can run setup again any time from <b>Settings, About, Run setup again</b>.</div>
+  </section>
+
+  <section id="map">
+    <h2>Moving around the map</h2>
+    <figure><img src="{{img:map}}" alt="The map window with the search bar at top left, tool buttons at the top, and zoom buttons at bottom right."></figure>
+    <table>
+      <tr><th>To do this</th><th>Mouse</th><th>Touchscreen</th></tr>
+      <tr><td>Move the map</td><td>Drag</td><td>Drag with one finger</td></tr>
+      <tr><td>Zoom</td><td>Scroll wheel, or the + and - buttons</td><td>Pinch with two fingers</td></tr>
+      <tr><td>Rotate and tilt</td><td>Hold the right button and drag, or hold <kbd>Ctrl</kbd> and drag</td><td>Twist with two fingers</td></tr>
+      <tr><td>Point north again</td><td>Click the compass</td><td>Tap the compass</td></tr>
+      <tr><td>Open the quick menu</td><td>Right-click the map</td><td>Press and hold</td></tr>
+    </table>
+    <p>The map changes as you zoom. Far out you see the globe and terrain. Closer in come highways, then streets, buildings and places such as fuel, hospitals, food and parks.</p>
+    <p>Small letters on the edges of the map, <b>N</b>, <b>E</b>, <b>S</b> and <b>W</b>, show which way is which. Turn the map (hold the right mouse button and drag, or twist with two fingers) and the letters move around the edge with it. Press the compass above the zoom buttons to put north back at the top.</p>
+    <p>Hold the mouse over any button for a moment and a small box says what it does.</p>
+  </section>
+
+  <section id="search">
+    <h2>Search and addresses</h2>
+    <p>Click the search bar, or press <kbd>/</kbd>, and start typing. Results appear as you type.</p>
+    <figure><img src="{{img:search}}" alt="Typing a house number and street shows full addresses to pick from."></figure>
+    <table>
+      <tr><th>You can type</th><th>Example</th></tr>
+      <tr><td>A town or city</td><td>albany</td></tr>
+      <tr><td>A ZIP code</td><td>12207</td></tr>
+      <tr><td>A street address</td><td>100 state st, or 300 hudson ave albany</td></tr>
+      <tr><td>A street by itself</td><td>madison ave</td></tr>
+      <tr><td>Coordinates</td><td>42.6526, -73.7562 or a USNG grid reference</td></tr>
+      <tr><td>One of your pins or routes</td><td>its name, or a word from its note</td></tr>
+    </table>
+    <h3>How address search works</h3>
+    <ul>
+      <li>It reads streets and house numbers from the map you downloaded, so it only covers areas you have a street-level map for.</li>
+      <li>It looks around the part of the map on screen. To search somewhere else, add a town, a ZIP code or a state, for example <i>600 broadway, watervliet</i>.</li>
+      <li>Short forms work: e for East, st for Street, ave for Avenue.</li>
+      <li>If the exact house number is not on the map, the result says so. It either estimates the spot between the nearest numbers or shows the street.</li>
+      <li>The ZIP code shown with an address is the nearest ZIP code center, marked "near ZIP". Near the edge of a ZIP area it can be one off. For the ZIP code area a spot really falls in, download the <b>ZIP code areas</b> in <b>Settings, Maps</b> (see <a href="#maps">Downloading maps</a>).</li>
+    </ul>
+    <p>Click a result to fly there. From its card you can save it as a pin or get directions.</p>
+  </section>
+
+  <section id="pins">
+    <h2>Pins, notes and photos</h2>
+    <ol>
+      <li><b>Drop a pin.</b> Click an empty spot on the map, or right-click and choose <b>Drop a pin here</b>. The card tells you the nearest street.</li>
+      <li><b>Save it.</b> Press <b>Save</b>. It is written to your computer right away.</li>
+      <li><b>Make it yours.</b> Change the name, pick one of 40 icons and 10 colors, write a note, and add photos.</li>
+      <li><b>Group pins.</b> Put pins in a collection such as "Water" or "Route north". Collections can be hidden and shown from the Saved list.</li>
+      <li><b>Remove a pin.</b> Right-click it and choose <b>Remove this pin</b>, or press Delete on its card.</li>
+    </ol>
+    <figure><img src="{{img:pin}}" alt="A saved pin card with icon and color choices, a note and action buttons."></figure>
+    <figure><img src="{{img:saved}}" alt="The Saved list showing pins grouped in a collection."><figcaption>Press Saved to see every pin and route you have kept.</figcaption></figure>
+  </section>
+
+  <section id="directions">
+    <h2>Directions and routes</h2>
+    <p>Press the arrow in the search bar to open Directions. With a street-level map downloaded, the route follows the roads and works with no internet.</p>
+    <ol>
+      <li><b>Start and finish.</b> Type a place or address in each box and pick from the list, or click the two spots on the map. Clicking one of your pins uses that pin.</li>
+      <li><b>Read the answer.</b> You get the travel time, the distance, an arrival time if you leave now, and <b>Steps</b> with every turn by street name. Click a step to see that turn on the map.</li>
+      <li><b>Compare other ways.</b> When driving, other courses are drawn faintly with their times. Click one on the map, or pick a course in the panel.</li>
+      <li><b>Add stops.</b> Press <b>Add stop</b>, then type it or click the map. Use the arrows to change the order, or the X to remove one.</li>
+      <li><b>Bend the route.</b> Drag the small dot in the middle of the line to send the route through another spot. Double-click a shaping dot to remove it.</li>
+      <li><b>Save it.</b> Press <b>Save route</b>. Saved routes stay on the map and in the Saved list.</li>
+      <li><b>Take it with you.</b> Press <b>Export</b>. This works for a route you just planned and for any saved route you open.</li>
+    </ol>
+    <figure><img src="{{img:route}}" alt="Directions from one address to another with three ways to go drawn on the map, each with its time."></figure>
+    <h3>Export</h3>
+    <table>
+      <tr><th>Choice</th><th>What you get</th></tr>
+      <tr><td>Turn-by-turn PDF</td><td>A page to print or keep open on your trip: every turn in order, with street names, distances and coordinates.</td></tr>
+      <tr><td>GPX file</td><td>A copy of the route as a file. Bring it back later with Import, or load it into a GPS unit or another map app.</td></tr>
+      <tr><td>Map picture</td><td>A picture of the map with the route on it, saved as a PDF or a PNG. See <a href="#capture">Capture</a>.</td></tr>
+    </table>
+    <h3>Courses</h3>
+    <table>
+      <tr><th>Course</th><th>What it does</th></tr>
+      <tr><td>Fastest</td><td>The quickest way by road.</td></tr>
+      <tr><td>Mainly highways</td><td>Stays on freeways and main roads as much as it can.</td></tr>
+      <tr><td>Back roads</td><td>Keeps off freeways and uses smaller roads.</td></tr>
+      <tr><td>Less traveled</td><td>Avoids freeways and busy main roads. Slower and quieter.</td></tr>
+      <tr><td>Draw my own</td><td>You shape the line yourself, on or off the road. Drag the dots, or press <b>Draw path</b> and click it out point by point. Press <kbd>Esc</kbd> or <b>Done drawing</b> to stop.</td></tr>
+    </table>
+    <p>Drive, Bike and Walk each use the roads and paths that fit. The courses above apply to driving.</p>
+    <div class="note"><b>Know the limits.</b> Directions are worked out on your computer from map data. There is no live traffic, no road closures and no turn restrictions, and times assume open roads. Treat the route as a plan and follow the signs in front of you.</div>
+  </section>
+
+  <section id="measure">
+    <h2>Measuring distance</h2>
+    <ol>
+      <li>Press <b>Measure</b> at the top, or press <kbd>M</kbd>.</li>
+      <li>Click points on the map. Each stretch shows its length, and the bar at the bottom shows the total and the compass bearing.</li>
+      <li>Double-click or press <kbd>Esc</kbd> to stop adding points. Drag any point to adjust it.</li>
+      <li>Press <b>Make route</b> to keep the path as a route, or <b>Done</b> to clear it.</li>
+    </ol>
+    <figure><img src="{{img:measure}}" alt="The measure tool with three points and the total distance at the bottom."></figure>
+  </section>
+
+  <section id="capture">
+    <h2>Capture: save a picture of the map</h2>
+    <p>Press <b>Capture</b> at the top. The screen dims and a bar appears.</p>
+    <ol>
+      <li><b>Mark the part you want.</b> With <b>Free form</b>, drag a box around it. With <b>Portrait</b> or <b>Landscape</b>, a page-shaped frame appears; move and zoom the map until it sits right inside the frame.</li>
+      <li><b>Pick the kind of file.</b> <b>PDF</b> gives a page ready to print. <b>PNG</b> gives a picture file.</li>
+      <li>Press <b>Save</b> and choose where the file goes.</li>
+    </ol>
+    <figure><img src="{{img:capture}}" alt="The Capture bar at the top of a dimmed map, with a bright box marking the part to save."></figure>
+    <p>The picture shows the map with your pins and routes, and the letters N, E, S and W on its edges. Panels and buttons are left out. Press <kbd>Esc</kbd> or <b>Cancel</b> to leave without saving.</p>
+  </section>
+
+  <section id="maps">
+    <h2>Downloading maps</h2>
+    <p>Open <b>Settings</b> (the gear, top right), then <b>Maps</b>. The <b>Starter map</b> at the top is marked <b>Built in</b>: it comes with the app, covers the whole world at low detail, and never needs a download.</p>
+    <ul>
+      <li><b>Just some states.</b> Tick the states you want. An estimate of the size updates as you tick.</li>
+      <li><b>Whole United States.</b> Everything at street level. This is a large download, roughly 15 to 20 GB.</li>
+    </ul>
+    <p>Press <b>Check exact size</b>. The app asks the map server how big the download is and shows the number next to your free disk space. Nothing downloads until you press <b>Download</b>. Maps you picked during setup start downloading when setup finishes, and a box under the Settings button shows the progress.</p>
+    <ul>
+      <li>You can keep using the map while it downloads.</li>
+      <li><b>Pause</b> and <b>Resume</b> pick up where they left off, even after closing the app.</li>
+      <li>To free space, remove a downloaded map from the same page.</li>
+      <li>Directions and address search cover whatever you have downloaded, with no extra download.</li>
+    </ul>
+    <p>Maps come from OpenStreetMap, rebuilt daily. Each map on the Maps page shows the day you downloaded it and the date of its map data.</p>
+    <h3>Updating your maps</h3>
+    <ol>
+      <li>Press <b>Update maps</b> under your list of maps. The app asks the map server whether newer map data is out.</li>
+      <li>If it is, the app shows how much will be downloaded and asks first. Press <b>Update</b>.</li>
+      <li>Your current maps keep working while the new ones download. You can pause and resume.</li>
+      <li>When it finishes, press <b>Restart now</b>, or just open the app next time. The app switches to the new maps as it starts.</li>
+    </ol>
+    <p>An update needs as much free space as the maps take now, because the old and new copies sit side by side until the switch. Your pins, routes, notes and photos are never touched by an update.</p>
+    <h3>ZIP code areas</h3>
+    <p>Under <b>ZIP codes</b> on the same page, <b>Download</b> gets the ZIP code areas for the whole country from the U.S. Census Bureau in one file of about 64 MB. It takes about 50 MB on your drive. With them, an address or a spot on the map shows the ZIP code area it falls in, without the word "near". Remove them any time from the same card.</p>
+    <div class="note"><b>Know the limits.</b> These are the Census Bureau's ZIP code areas, drawn from where each ZIP code's addresses are. They match the Postal Service's ZIP codes almost everywhere, but a few ZIP codes (some PO box and single-building ones) have no area, and right at a boundary the line can be off by a short distance. Check before mailing anything important.</div>
+  </section>
+
+  <section id="location">
+    <h2>Find my location</h2>
+    <p>Location is off until you choose to set it up. The location password does one thing only: it turns on Find my location. Nothing else in the app asks for it.</p>
+    <h3>The first time</h3>
+    <ol>
+      <li>Press the location button above the zoom buttons, at the bottom right.</li>
+      <li>Choose a location password of 8 characters or more.</li>
+      <li>The app shows a <b>recovery code</b> once. Press <b>Save as PDF</b> to get a page with the code on it, press <b>Print</b>, or write it down. Keep it away from the computer. It is the only way back in if you forget the password.</li>
+    </ol>
+    <h3>Turning it on</h3>
+    <ol>
+      <li>Press the location button.</li>
+      <li>Choose how the app finds you: <b>USB GPS receiver</b> or <b>Wi-Fi</b>.</li>
+      <li>Choose how long it stays on: 15 minutes, 1 hour, 4 hours, <b>Custom</b> (any time you type, from 1 minute to 24 hours), or until you turn it off. It starts at 15 minutes every time, so a longer time is always your choice.</li>
+      <li>Type your location password and press <b>Turn on</b>.</li>
+    </ol>
+    <figure><img src="{{img:location}}" alt="The Turn on location box with a choice of USB GPS receiver or Wi-Fi, how long to keep it on, and the password."></figure>
+    <p>A blue dot shows where you are, with a ring for how sure the fix is. A box above the location button says how you are being found and how long is left. Press <b>Change</b> in that box to switch between USB and Wi-Fi or to change the time. Press <b>Turn off location</b> to stop right away. Turning it on again asks for the password.</p>
+    <table>
+      <tr><th>Way to be found</th><th>What to know</th></tr>
+      <tr><td>USB GPS receiver</td><td>Works with no internet and sends nothing anywhere. Plug it in before you turn location on. It needs a clear view of the sky, and the first fix can take a minute or two. The dot follows you as you move, and the map follows the dot until you drag the map.</td></tr>
+      <tr><td>Wi-Fi</td><td>Windows works out where the computer is from nearby Wi-Fi networks. It needs the internet, and Windows sends the list of networks to Microsoft. Windows location must be on in Windows Settings, Privacy and security, Location. The dot refreshes about once a minute.</td></tr>
+    </table>
+    <ul>
+      <li>Location always turns off at the time you chose, when the app closes, and when the computer is locked or goes to sleep.</li>
+      <li>The location button shows the state: a plain target before setup, a target with a line through it while location is off, and solid blue while it is on.</li>
+      <li>With location on, Directions can start from <b>My location</b>.</li>
+      <li>Forgot the password? Press the location button, choose <b>Forgot password</b>, type the recovery code and set a new password. You get a new code and the old one stops working.</li>
+      <li>To remove the password and code from this computer, go to <b>Settings, Privacy, Remove location</b>.</li>
+    </ul>
+    <div class="note"><b>About USB receivers.</b> Most USB GPS receivers send standard GPS text (called NMEA) through a COM port, and the app finds the port by itself. If the box says no receiver was found, unplug it, plug it back in, wait a few seconds and press <b>Look again</b>. Some receivers need a driver from their maker before Windows shows the port.</div>
+  </section>
+
+  <section id="data">
+    <h2>Your data and backups</h2>
+    <p>Everything you save lives in one folder on your computer, chosen during setup. By default it is <b>Documents\GoSeek Offline Maps</b>.</p>
+    <table>
+      <tr><th>In the folder</th><th>What it holds</th></tr>
+      <tr><td>places.db</td><td>Your pins, routes, collections and settings</td></tr>
+      <tr><td>photos</td><td>Photos you added to pins</td></tr>
+      <tr><td>maps</td><td>Downloaded street-level maps</td></tr>
+    </table>
+    <ul>
+      <li><b>Saving is automatic.</b> Close the app and everything is there when you open it again.</li>
+      <li><b>Back up.</b> Settings, Your data, Back up now copies your pins, routes and photos into a dated folder, for example on an external drive.</li>
+      <li><b>Move the folder.</b> Settings, Your data, Change folder moves everything to another folder or drive and restarts the app.</li>
+      <li><b>Print or share directions.</b> In Directions, press <b>Export</b> and choose <b>Turn-by-turn PDF</b> for every step with its street, distance and coordinates, or <b>GPX file</b> for a GPS unit or another map app.</li>
+      <li><b>Move pins and routes between apps.</b> The Saved list can export everything as a GPX file and import GPX files.</li>
+    </ul>
+  </section>
+
+  <section id="privacy">
+    <h2>Privacy</h2>
+    <ul>
+      <li>The map window is blocked from making any internet request. Maps, search, directions and addresses all come from files on your computer.</li>
+      <li>The app connects to the internet for one thing: downloading a map, and only after you press Download.</li>
+      <li>Find my location is off unless you set it up and turn it on with your password.</li>
+      <li>There is no account, no ads and no tracking, and the app does not accept incoming connections.</li>
+    </ul>
+    <p>The <b>Offline</b> light at the bottom left opens the Privacy page, which also counts how many internet requests the app has blocked.</p>
+  </section>
+
+  <section id="keys">
+    <h2>Keyboard and touch</h2>
+    <table>
+      <tr><th>Key</th><th>What it does</th></tr>
+      <tr><td><kbd>/</kbd> or <kbd>Ctrl</kbd> + <kbd>K</kbd></td><td>Jump to the search bar</td></tr>
+      <tr><td><kbd>+</kbd> and <kbd>-</kbd></td><td>Zoom in and out</td></tr>
+      <tr><td><kbd>N</kbd></td><td>Point north up</td></tr>
+      <tr><td><kbd>M</kbd></td><td>Start or stop measuring</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Stop adding points, close a menu, or close the open panel</td></tr>
+      <tr><td>Arrow keys and <kbd>Enter</kbd></td><td>Move through search results and pick one</td></tr>
+      <tr><td><kbd>F12</kbd></td><td>Developer tools, for troubleshooting</td></tr>
+    </table>
+    <p>On a touchscreen: pinch to zoom, twist to rotate, and press and hold for the quick menu.</p>
+  </section>
+
+  <section id="help">
+    <h2>If something goes wrong</h2>
+    <table>
+      <tr><th>What you see</th><th>What to do</th></tr>
+      <tr><td>The map is blank or plain when zoomed in</td><td>There is no street-level map for that area yet. Download it in Settings, Maps.</td></tr>
+      <tr><td>Directions show a straight line</td><td>One of the points is outside your downloaded maps or far from any road. Move the point or download that area.</td></tr>
+      <tr><td>An address is not found</td><td>Add the town or ZIP code, or move the map to that area first. Some house numbers are missing from the map data; the street will still be found.</td></tr>
+      <tr><td>A download stopped</td><td>Open Settings, Maps and press Resume. It continues from where it stopped.</td></tr>
+      <tr><td>Location says Windows is not sharing</td><td>Open Windows Settings, Privacy and security, Location. Turn on Location services and let desktop apps use it.</td></tr>
+      <tr><td>Something else</td><td>The app keeps a file called error-log.txt in your data folder. It helps when asking for support.</td></tr>
+    </table>
+  </section>
+
+  <footer>
+    <p>GoSeek Offline Maps is published by JTG Ventures. Map data © OpenStreetMap contributors, Open Database License. Detailed map tiles by the Protomaps basemap project. Starter map made with Natural Earth.</p>
+  </footer>
+</main>
+</div>
+</body>
+</html>

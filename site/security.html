@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security and privacy | GoSeek Offline Maps</title>
+<meta name="description" content="How GoSeek Offline Maps keeps your places, routes and location on your own computer: no account, no tracking, and a map window that cannot reach the internet.">
+<meta property="og:title" content="GoSeek Offline Maps">
+<meta property="og:description" content="Secure offline maps of the United States that keep working when the internet does not.">
+<meta property="og:image" content="img/hero.webp">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+
+<header class="nav">
+  <a class="brand" href="./"><img src="img/icon.png" alt="" width="34" height="34"><span class="word">GoSeek</span><span class="product">Offline Maps</span></a>
+  <nav aria-label="Pages"><a href="maps">Maps</a><a href="routes">Routes</a><a href="location">Location and GPS</a><a href="security" aria-current="page">Security</a><a href="whats-new">What's new</a></nav>
+  <a class="btn small" href="download">Download</a>
+</header>
+
+<main>
+  <section class="page-head">
+    <h1>Secure offline maps</h1>
+    <p class="lead">Your places, routes and location stay on your computer. Here is exactly how.</p>
+  </section>
+  <section class="feature">
+    <div class="copy">
+      <h2>The map cannot go online</h2>
+      <p>The app goes online for one thing only: downloading a map when you press the button. Everything else is shut.</p><ul><li>The map window is blocked from making any internet request</li><li>The app never listens for incoming connections</li><li>No account, no ads, no usage tracking, no crash reports sent anywhere</li><li>A counter in Settings shows how many requests were blocked</li></ul>
+    </div>
+    <figure class="shot"><img loading="lazy" src="img/privacy.webp" width="1600" height="1000" alt="The Privacy page in Settings explaining that the map never goes online and nothing can connect in."></figure>
+  </section>
+  <section class="steps">
+    <h2>Built to stay closed</h2>
+    <ol class="plain">
+      <li><h3>Your data is yours</h3><p>Pins, routes, notes and photos sit in one folder that you pick. Back it up, move it or delete it whenever you like.</p></li>
+      <li><h3>Location is locked</h3><p>Find my location needs your password every time, turns itself off, and is never written to a file.</p></li>
+      <li><h3>The window is sealed</h3><p>The part of the app that draws the map runs in a sandbox with no access to your files, camera, microphone or other programs.</p></li>
+      <li><h3>Nothing to hijack</h3><p>The app refuses to open outside pages or pop-ups, and the installed program cannot be started in a debugging mode.</p></li>
+    </ol>
+  </section>
+
+  <section class="faq">
+    <h2>Plain answers</h2>
+    <details><summary>Can anyone see my pins or where I have been?</summary><p>No. Your places are stored only on your computer. There is no account and no server on our side that could hold them.</p></details>
+    <details><summary>What does the app send when it downloads or updates a map?</summary><p>Only the request for the map area you picked, to a public map server. As with any download, that server can see your internet address. It gets nothing about you, your pins or your routes, and it cannot reach into the app. The new map is saved beside the old one and swapped in on your own computer.</p></details>
+    <details><summary>What happens to my position when location is on?</summary><p>With a USB GPS receiver, nothing leaves the computer. With Wi-Fi, Windows itself sends the list of nearby networks to Microsoft to work out where you are. The app shows the position on the map and does not save it or send it anywhere.</p></details>
+    <details><summary>Is my data encrypted?</summary><p>The app keeps your data as ordinary files so you can back them up and they stay fast. To protect them if the laptop is lost or stolen, turn on the drive encryption that comes with Windows (BitLocker or Device encryption). It covers this app and everything else on the drive.</p></details>
+    <details><summary>Why does Windows warn me when I install it?</summary><p>This is an early build and the installer is not yet signed with a publisher certificate, so Windows may show a warning for an unknown publisher. Signing is planned before the full release.</p></details>
+  </section>
+  <section class="closing">
+    <h2>Maps that work when nothing else does</h2>
+    <a class="btn" href="download" data-download>Download for Windows</a>
+    <p class="fine" data-download-note>Windows 10 and 11. About 170 MB, plus the maps you choose.</p>
+  </section>
+</main>
+
+<footer>
+  <nav aria-label="Pages"><a href="./">Home</a><a href="maps">Maps</a><a href="routes">Routes</a><a href="location">Location and GPS</a><a href="security">Security</a><a href="whats-new">What's new</a><a href="download">Download</a></nav>
+  <p>GoSeek Offline Maps is published by JTG Ventures.</p>
+  <p>Map data © OpenStreetMap contributors (Open Database License). Detailed tiles by the Protomaps basemap project. Starter map and terrain made with Natural Earth. Place names from GeoNames (CC BY 4.0).</p>
+</footer>
+
+<script src="config.js"></script>
+<script src="site.js"></script>
+</body>
+</html>
