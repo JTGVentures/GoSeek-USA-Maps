@@ -234,6 +234,9 @@ svg.ic { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none
 #bottom-left { position: absolute; left: 14px; bottom: 10px; z-index: 4; }
 #offline-pill { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 12px 0 9px; border-radius: 14px; background: var(--paper); box-shadow: var(--shadow-1); font-size: 13px; font-weight: 600; }
 #offline-pill .led { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+#offline-pill.online { color: #ff7468; }
+:root[data-theme="light"] #offline-pill.online { color: #c62d22; }
+#offline-pill.online .led { background: #e5483c; box-shadow: 0 0 0 3px rgba(229, 72, 60, .28); }
 #offline-pill.busy .led { background: var(--warn); box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 22%, transparent); }
 #attribution { position: absolute; right: 64px; bottom: 8px; z-index: 3; }
 #attr-btn { font-size: 11px; color: var(--ink-2); padding: 2px 7px; border-radius: 8px; background: color-mix(in srgb, var(--paper) 78%, transparent); }
@@ -539,14 +542,15 @@ select.select option { background: var(--paper); color: var(--ink); }
 .cap-veil { position: absolute; inset: 0; background: rgba(8, 12, 20, .5); }
 .cap-veil[hidden], .cap-frame[hidden], .cap-hint[hidden] { display: none; }
 .cap-frame { position: absolute; box-shadow: 0 0 0 9999px rgba(8, 12, 20, .5); outline: 2px solid #fff; pointer-events: none; }
-.cap-credit { display: none; position: absolute; right: 6px; bottom: 6px; padding: 2px 7px; border-radius: 5px; font-size: 11px; font-weight: 600; color: #111; background: rgba(255, 255, 255, .85); }
-.cap-bar { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; align-items: center; gap: 10px; max-width: calc(100vw - 28px); padding: 10px 12px 10px 16px; border-radius: 18px; cursor: default; pointer-events: auto; background: var(--glass-strong); box-shadow: 0 0 0 1px var(--glass-edge), var(--shadow-2); backdrop-filter: blur(18px); }
+.cap-credit { display: none; position: absolute; right: 4px; bottom: 4px; padding: 1px 5px; border-radius: 4px; font-size: 9.5px; font-weight: 600; line-height: 1.3; white-space: nowrap; color: #222; background: rgba(255, 255, 255, .8); }
+.cap-bar { position: absolute; top: 14px; left: 14px; right: 14px; margin: 0 auto; width: fit-content; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; padding: 10px 12px 10px 16px; border-radius: 18px; cursor: default; pointer-events: auto; background: var(--glass-strong); box-shadow: 0 0 0 1px var(--glass-edge), var(--shadow-2); backdrop-filter: blur(18px); }
 .cap-bar strong { font-size: 14.5px; margin-right: 4px; white-space: nowrap; }
 .cap-bar .seg button { white-space: nowrap; }
 .cap-hint { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 6px 14px; border-radius: 14px; font-size: 13px; white-space: nowrap; color: #fff; background: rgba(8, 12, 20, .78); pointer-events: none; }
 #capture.shooting .cap-bar, #capture.shooting .cap-hint, #capture.shooting .cap-veil { display: none; }
 #capture.shooting .cap-frame { box-shadow: none; outline: none; }
-#capture.shooting .cap-credit { display: block; }
+/* a picture file carries a small credit in its corner; a PDF page has it under the picture instead */
+#capture.shooting[data-format="png"] .cap-credit { display: block; }
 body.capturing #left, body.capturing #chips, body.capturing #top-right, body.capturing #dl-status, body.capturing #controls, body.capturing #bottom-left,
 body.capturing #attribution, body.capturing #hud, body.capturing #toasts, body.capturing #context-menu, body.capturing .export-menu { visibility: hidden; }
 #btn-locate.off svg.ic { opacity: .72; }
@@ -555,8 +559,15 @@ body.capturing #attribution, body.capturing #hud, body.capturing #toasts, body.c
 #edge-letters { position: absolute; inset: 76px 0 0 0; z-index: 2; pointer-events: none; }
 .edge-letter { position: absolute; transform: translate(-50%, -50%); font-size: 11.5px; font-weight: 700; line-height: 1; padding: 3px 5px; border-radius: 6px; color: var(--ink-2); background: var(--glass); opacity: .85; pointer-events: none; }
 .edge-letter.north { color: #e0453a; }
-.cap-frame .edge-letter { color: #111; background: rgba(255, 255, 255, .85); opacity: 1; }
+.cap-frame .edge-letter { color: #111; background: rgba(255, 255, 255, .85); opacity: 1; font-size: 10px; padding: 2px 4px; border-radius: 5px; }
+.cap-frame .edge-letter[hidden] { display: none; }
 .cap-frame .edge-letter.north { color: #c62d22; }
 body.capturing #edge-letters { visibility: hidden; }
 
 .card.accent { box-shadow: inset 0 0 0 1.5px var(--accent); }
+
+/* while Capture is open the editing dots and time labels are put away: the picture shows the route and its stops only */
+body.capture-open .vertex.handle, body.capture-open .vertex.via, body.capture-open .route-bubble { display: none !important; }
+.cap-bar .cap-light { height: 36px; }
+.cap-bar .cap-light[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.cap-bar .cap-light svg.ic { width: 16px; height: 16px; }

@@ -323,7 +323,7 @@ class PathEditor {
   renderBubbles() {
     for (const m of this.bubbles) m.remove();
     this.bubbles = [];
-    if (!this.line || this.pending || this.adding) return;
+    if (!this.line || this.pending || this.adding || this.quiet) return;
     const place = (line, frac) => line[Math.max(0, Math.min(line.length - 1, Math.round((line.length - 1) * frac)))];
     const taken = [];
     const add = (line, text, key) => {
@@ -381,7 +381,7 @@ class PathEditor {
     const coords = this.points.map((p) => [p.lon, p.lat]);
     const hex = colorOf(this.color);
     const features = [];
-    if (this.line && !this.pending && !this.adding) for (const a of this.alts) features.push({ type: 'Feature', properties: { alt: true, key: a.key }, geometry: { type: 'LineString', coordinates: a.line } });
+    if (this.line && !this.pending && !this.adding && !this.quiet) for (const a of this.alts) features.push({ type: 'Feature', properties: { alt: true, key: a.key }, geometry: { type: 'LineString', coordinates: a.line } });
     if (this.line && !this.pending) features.push({ type: 'Feature', properties: { hex, dashed: false }, geometry: { type: 'LineString', coordinates: this.line } });
     else if (coords.length > 1) features.push({ type: 'Feature', properties: { hex, dashed: this.dashed || this.pending }, geometry: { type: 'LineString', coordinates: coords } });
     const c = this.cursor ? [this.cursor.lon, this.cursor.lat] : null;

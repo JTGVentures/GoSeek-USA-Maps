@@ -54,6 +54,7 @@ function paint() {
   btn.removeAttribute('title');
   box.hidden = !status.unlocked;
   if (status.unlocked) used = true;
+  document.dispatchEvent(new CustomEvent('goseek-location', { detail: { on: !!status.unlocked, source: status.unlocked ? status.source : null } }));
   if (!status.unlocked) { if (app.view) app.view.setMe(null); return; }
   const usb = status.source === 'usb'; const line = usb ? gpsLine() : { text: 'Wi-Fi, through Windows' };
   const left = status.forever ? 'On until you turn it off' : `Turns off by itself in ${howLong(status.until - Date.now())}`;

@@ -48,12 +48,22 @@ function syncStatus() {
   if (s.status === 'done' && lastStatus !== 'done' && !s.queued) toast(s.update ? 'The map update is downloaded. Restart the app to switch to it.' : `${s.name || 'Your map'} is downloaded and ready`, 6000);
   lastStatus = s.status;
 }
+// The pill at the bottom left says whether anything is using the internet right now.
+// Green "Offline": nothing is. Amber: a map download you started. Red: location is on.
+let loc = { on: false, source: null };
+document.addEventListener('goseek-location', (e) => { loc = e.detail; syncPill(); });
 function syncPill() {
   syncStatus();
-  const pill = document.getElementById('offline-pill');
+  const pill = document.getElementById('offline-pill'); if (!pill) return;
   const busy = ['planning', 'downloading'].includes(dl.status);
-  pill.classList.toggle('busy', busy);
-  pill.replaceChildren(h('span', { class: 'led' }), busy ? (dl.status === 'downloading' && dl.totalBytes ? `Downloading map ${Math.floor(((dl.doneBytes || 0) / dl.totalBytes) * 100)}%` : 'Contacting map server') : 'Offline');
+  const wifi = loc.on && loc.source === 'wifi'; const usb = loc.on && loc.source === 'usb';
+  pill.classList.toggle('busy', busy && !loc.on); pill.classList.toggle('online', loc.on);
+  let text = 'Offline'; let tip = 'The map is not using the internet. Click for details.';
+  if (wifi) { text = 'Online'; tip = 'Location is on through Wi-Fi, so Windows is using the internet to find you. Turn off location to go back to offline.'; }
+  else if (usb) { text = busy ? 'GPS on, downloading' : 'GPS on'; tip = 'Location is on from a USB GPS receiver. It does not use the internet.'; }
+  else if (busy) { text = dl.status === 'downloading' && dl.totalBytes ? `Downloading map ${Math.floor(((dl.doneBytes || 0) / dl.totalBytes) * 100)}%` : 'Contacting map server'; tip = 'A map download you started is using the internet. Nothing else is.'; }
+  pill.title = tip; pill.dataset.tip = tip;
+  pill.replaceChildren(h('span', { class: 'led' }), text);
 }
 
 function seg(options, value, onPick) {

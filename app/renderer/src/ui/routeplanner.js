@@ -327,7 +327,7 @@ export async function openRoutePlanner(route, seed = [], { finishPinned = false 
       <p style="color:#444;margin:0">${esc(how)}</p>
       <h2>Stops</h2><table><tbody>${stopRows}</tbody></table>
       ${body}`,
-      foot: `Made on ${esc(today())}. These directions come from map data on this computer. They do not know about traffic, closures or turn restrictions, and times assume open roads. Follow the signs and conditions in front of you. Map data &copy; OpenStreetMap contributors.`,
+      foot: `${esc(today())}. These directions do not include traffic, closures or turn restrictions, and times assume open roads. Follow the signs and conditions in front of you. Map data &copy; OpenStreetMap contributors.`,
     });
   }
   async function exportGpx() {
@@ -341,12 +341,12 @@ export async function openRoutePlanner(route, seed = [], { finishPinned = false 
     const menu = h('div', { class: 'export-menu' },
       item('Turn-by-turn PDF', 'Print it or keep it open on your trip. Every turn in order, with street names, distances and coordinates.', 'list', exportPdf),
       item('GPX file', 'A copy of this route as a file. Bring it back here later with Import, or load it into a GPS unit or another map app.', 'file-down', exportGpx),
-      item('Map picture', 'A picture of the map with this route on it. Mark the part you want, then save it as a PDF to print or as a PNG picture.', 'crop', () => startCapture({ title: r.name || 'Route map' })));
+      item('Map picture', 'A picture of the map with this route on it. Mark the part you want, then save it as a PDF to print or as a PNG picture.', 'crop', () => { const tt = totalsNow(); startCapture({ title: r.name || 'Route map', subtitle: tt && tt.meters ? `${formatDistance(tt.meters, app.settings.units)}${tt.seconds ? ', about ' + formatDuration(tt.seconds) : ''}` : '' }); }));
     document.body.append(menu);
-    const b = e.currentTarget.getBoundingClientRect(); const m = menu.getBoundingClientRect();
+    const opener = e.currentTarget; const b = opener.getBoundingClientRect(); const m = menu.getBoundingClientRect();
     menu.style.left = Math.max(8, Math.min(b.left, window.innerWidth - m.width - 8)) + 'px';
     menu.style.top = Math.max(8, b.top - m.height - 8) + 'px';
-    const away = (ev) => { if (!menu.contains(ev.target) && !e.currentTarget.contains(ev.target)) { menu.remove(); document.removeEventListener('mousedown', away, true); } };
+    const away = (ev) => { if (!menu.contains(ev.target) && !opener.contains(ev.target)) { menu.remove(); document.removeEventListener('mousedown', away, true); } };
     setTimeout(() => document.addEventListener('mousedown', away, true), 0);
   }
   async function exportPdf() {

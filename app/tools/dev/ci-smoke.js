@@ -79,6 +79,8 @@ module.exports = async (t) => {
     check('a wrong password does not turn it on', !(await t.js(`window.om.call('location:unlock', 'not-the-password', { source: 'wifi', minutes: 15 })`)).ok);
     const on = await t.js(`window.om.call('location:unlock', ${JSON.stringify(secret)}, { source: 'wifi', minutes: 15 })`);
     check('the password turns it on with Wi-Fi for 15 minutes', on.ok && on.status.unlocked && on.status.source === 'wifi' && Math.abs((on.status.until - Date.now()) / 60000 - 15) < 1);
+    await t.sleep(600);
+    check('the light at the bottom left says Online in red while Wi-Fi location is on', await t.js(`(() => { const p = document.querySelector('#offline-pill'); return p.innerText.trim() === 'Online' && p.classList.contains('online'); })()`), await t.js(`document.querySelector('#offline-pill').innerText`));
     const pos = await t.js(`window.om.call('location:get')`);
     console.log('location answer:', JSON.stringify(pos));
     check('Windows answers the location request', pos.ok === true || ['denied', 'unknown'].includes(pos.reason), JSON.stringify(pos));
@@ -109,6 +111,16 @@ module.exports = async (t) => {
     const withImg = await t.js(`window.om.call('file:savePdf', { defaultName: 'test map.pdf', landscape: true, html: '<!doctype html><html><body><img src="om://mem/${shot.id}.png"></body></html>' })`);
     check('a PDF with the map picture is written', !!withImg && fs.statSync(withImg).size > 3000, withImg ? String(fs.statSync(withImg).size) : 'none');
     await t.js(`window.om.call('capture:drop', '${shot.id}')`);
+    // The Capture tool itself, start to finish: a landscape page, saved as a PDF.
+    for (const f of fs.readdirSync(outDir)) fs.unlinkSync(path.join(outDir, f));
+    await t.js(`window.om.call('location:lock')`); await t.sleep(500);
+    check('the light goes back to Offline when location is turned off', (await t.js(`document.querySelector('#offline-pill').innerText.trim()`)) === 'Offline');
+    await t.clickText('Capture', '#chips'); await t.sleep(1500);
+    await t.clickText('Landscape', '#capture'); await t.sleep(400);
+    check('nothing is printed over the map on a PDF page', await t.js(`(() => { const c = document.querySelector('.cap-credit'); return !!c && getComputedStyle(c).display === 'none'; })()`));
+    await t.clickText('Save', '#capture'); await t.sleep(6000);
+    const pages = fs.readdirSync(outDir).filter((f) => f.endsWith('.pdf'));
+    check('Capture saves a PDF page and closes', pages.length === 1 && fs.statSync(path.join(outDir, pages[0])).size > 20000 && !(await t.js(`!!document.querySelector('#capture')`)), pages.join() + ' ' + (pages[0] ? fs.statSync(path.join(outDir, pages[0])).size : 0));
     check('no renderer errors', t.logs.length === 0, t.logs.slice(0, 3).join(' | '));
   } catch (e) { check('test run completed', false, String(e && e.message ? e.message : e)); }
   done();
