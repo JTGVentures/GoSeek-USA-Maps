@@ -64,13 +64,31 @@ export async function openRoutePlanner(route, seed = [], { finishPinned = false 
   if (route && route.path && route.style !== 'draw') editor.setLine(route.path, null);
 
   // where: 'start' | 'finish' | 'stop' | undefined (fills start, then finish, then adds stops)
+  // A stop can be added before the route has both ends ("Add a stop here" from the right-click menu, in any order).
+  // Such a stop sits at an end of the list for now and is marked `open`: a start or finish chosen later goes
+  // beyond it and does not replace it.
   const addPoint = (p, where) => {
-    const n = editor.points.length; const point = { lat: p.lat, lon: p.lon, name: p.name, placeId: p.placeId, via: false };
-    if (where === 'start') { if (n >= 2 || (n === 1 && !editor.finishPinned)) editor.replace(0, point); else editor.add(point, 0); }
-    else if (where === 'finish') { if (n >= 2 || (n === 1 && editor.finishPinned)) editor.replace(n - 1, point); else editor.add(point); }
-    else if (n < 2) editor.click(point);
-    else { if (editor.adding) editor.adding = false; editor.add(point, n - 1); }
-    app.view.fitPoints(editor.points, Math.max(11, app.view.map.getZoom()));
+    const pts = editor.points; const n = pts.length; const point = { lat: p.lat, lon: p.lon, name: p.name, placeId: p.placeId, via: false };
+    const first = pts[0]; const last = pts[n - 1];
+    if (editor.adding === 'stop' || editor.adding === 'draw') editor.adding = false;
+    if (where === 'start') {
+      if (n === 0 || first.open || (n === 1 && editor.finishPinned)) editor.add(point, 0); else editor.replace(0, point);
+    } else if (where === 'finish') {
+      if (n === 0 || last.open || (n === 1 && !editor.finishPinned)) editor.add(point); else editor.replace(n - 1, point);
+    } else if (where === 'stop') {
+      if (n === 0) editor.add({ ...point, open: true });
+      else if (n === 1) { if (editor.finishPinned && !first.open) editor.add({ ...point, open: true }, 0); else editor.add({ ...point, open: true }); }
+      else if (last.open) editor.add({ ...point, open: true });
+      else editor.add(point, n - 1);
+    } else if (n < 2) { if (!editor.adding) editor.adding = 'ends'; editor.click(point); }
+    else editor.add(point, n - 1);
+    // only a point at an end of the list can still be an open stop
+    editor.points.forEach((q, i) => { if (q.open && i > 0 && i < editor.points.length - 1) delete q.open; });
+    // The map moves only when the new point is not already in view (a typed address far away).
+    // A point picked on the map itself is in view, and the map stays where the person left it.
+    const map = app.view.map; const at = map.project([point.lon, point.lat]); const pad = app.view.padding(); const box = map.getCanvas().getBoundingClientRect();
+    const inView = at.x > (pad.left || 0) + 10 && at.x < box.width - (pad.right || 0) - 10 && at.y > (pad.top || 0) + 10 && at.y < box.height - (pad.bottom || 0) - 10;
+    if (!inView) app.view.fitPoints(editor.points, Math.max(11, map.getZoom()));
   };
   app.hooks.routeAdd = addPoint;
 
@@ -221,8 +239,13 @@ export async function openRoutePlanner(route, seed = [], { finishPinned = false 
     }));
     // leave the rows alone while someone is typing in one of them
     const el = document.activeElement;
-    const typing = el && el.classList && el.classList.contains('stop-input') && el.dataset.dirty && list.contains(el);
-    if (!typing) drawList();
+    const inBox = el && el.classList && el.classList.contains('stop-input') && list.contains(el);
+    const typing = inBox && el.dataset.dirty;
+    if (!typing) {
+      drawList();
+      // the rows were rebuilt: put the cursor back in the box it was in
+      if (inBox) { const again = [...list.querySelectorAll('.stop-input')].find((x) => x.getAttribute('aria-label') === el.getAttribute('aria-label')); if (again) again.focus(); }
+    }
     // what to do next
     let message; let quiet = false;
     if (editor.adding === 'stop') message = 'Type the stop in the new row, or click the map where it goes. Press Esc to cancel.';
@@ -281,7 +304,7 @@ export async function openRoutePlanner(route, seed = [], { finishPinned = false 
     const stops = realStops(); if (stops.length < 2) return;
     if (!r.name.trim()) { r.name = `${stopName(stops[0].s, 0, stops.length)} to ${stopName(stops[stops.length - 1].s, stops.length - 1, stops.length)}`; nameInput.value = r.name; }
     const t = totalsNow();
-    const saved = await api('routes:save', { ...r, name: r.name.trim(), distance_m: t.meters, duration_s: t.seconds, path: byRoad() && result ? result.line : null });
+    const saved = await api('routes:save', { ...r, stops: r.stops.map(({ open, ...s }) => s), name: r.name.trim(), distance_m: t.meters, duration_s: t.seconds, path: byRoad() && result ? result.line : null });
     r.id = saved.id; editor.routeId = saved.id; dirty = false;
     await reloadData();
     toast('Route saved on this computer');

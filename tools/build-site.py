@@ -82,7 +82,7 @@ PAGES['index'] = dict(
   {feature('Private by design, and you can check', '<p>The app goes online for one thing only: downloading a map when you press the button. It sends nothing about you or your places.</p>' + ul('The map window cannot make internet requests', 'The app never accepts incoming connections', 'Your data sits in one folder you can back up or delete', 'Location stays off until you turn it on with your own password') + '<p><a class="more" href="security">How the app keeps your data safe</a></p>', 'privacy', 'The Privacy page in Settings explaining that the map never goes online and nothing can connect in.')}
 
   <section class="next">
-    <h2>New in versions 0.3.4 to 0.3.6</h2>
+    <h2>New in versions 0.3.4 to 0.3.7</h2>
     <div class="cols">
       <div>
         <ul>
@@ -259,6 +259,13 @@ PAGES['whats-new'] = dict(
     desc='New features in GoSeek Offline Maps, what is in the app today and what is in development.',
     body=page_head("What's new", 'An early build that gets better every week. Here is what just landed and what is next.') + '''
   <section class="log">
+    <article>
+      <h2>Version 0.3.7</h2>
+      <ul>
+        <li><b>Right-click routes, in any order.</b> "Add a stop here" on the right-click menu now works before the route has a start and a finish. Build a route as start, stops, finish, or in any other order, and each stop keeps its place.</li>
+        <li><b>Easier clicks.</b> A click on the map still counts when the pointer slips a little, which helps on trackpads and touchscreens. The bending dots step aside while you place a stop.</li>
+      </ul>
+    </article>
     <article>
       <h2>Version 0.3.6</h2>
       <ul>

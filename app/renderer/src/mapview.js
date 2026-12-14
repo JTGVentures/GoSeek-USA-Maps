@@ -92,6 +92,7 @@ export class MapView {
       container, style: this.style(), attributionControl: false,
       center: view?.center || [-96.5, 38.6], zoom: view?.zoom ?? 3.6, bearing: view?.bearing || 0, pitch: view?.pitch || 0,
       minZoom: 1.2, maxZoom: 19, maxPitch: 60, hash: false, fadeDuration: 150, dragRotate: true,
+      clickTolerance: 9, // a click still counts when the pointer slips a few pixels, as it does on a trackpad or touchscreen
       renderWorldCopies: true, canvasContextAttributes: { antialias: true },
     });
     this.scale = new maplibregl.ScaleControl({ unit: units === 'km' ? 'metric' : 'imperial', maxWidth: 110 });
@@ -101,7 +102,8 @@ export class MapView {
     this.map.on('click', (e) => this.onClick(e));
     let lastContext = 0;
     const context = (lngLat, x, y) => { if (Date.now() - lastContext < 700) return; lastContext = Date.now(); this.emit('context', { lat: lngLat.lat, lon: lngLat.lng, x, y }); };
-    this.map.on('contextmenu', (e) => { e.preventDefault(); if (this.editor && this.editor.lettered && this.editor.adding) this.editor.setAdding(false); context(e.lngLat, e.originalEvent.clientX, e.originalEvent.clientY); });
+    // a right-click ends "add a stop" and drawing, but not the wait for a start and a finish
+    this.map.on('contextmenu', (e) => { e.preventDefault(); if (this.editor && this.editor.lettered && (this.editor.adding === 'stop' || this.editor.adding === 'draw')) this.editor.setAdding(false); context(e.lngLat, e.originalEvent.clientX, e.originalEvent.clientY); });
     // Double-click ends point-by-point drawing
     this.map.on('dblclick', (e) => { if (this.editor && this.editor.adding === 'draw') { e.preventDefault(); this.editor.finishDrawing(); } });
     // Touchscreens: press and hold with one finger opens the same menu as a right-click
@@ -421,7 +423,8 @@ class PathEditor {
   renderHandles() {
     for (const m of this.handleMarkers) m.remove();
     this.handleMarkers = [];
-    if (!this.handles || this.points.length < 2 || this.adding === 'draw') return;
+    // no bending dots while a stop is being placed or a path drawn: a click on the line must reach the map
+    if (!this.handles || this.points.length < 2 || this.adding === 'draw' || this.adding === 'stop') return;
     for (let i = 0; i + 1 < this.points.length; i++) {
       const a = this.points[i]; const b = this.points[i + 1];
       let at = [(a.lon + b.lon) / 2, (a.lat + b.lat) / 2];

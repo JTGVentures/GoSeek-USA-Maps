@@ -45,6 +45,25 @@ module.exports = async (t) => {
     await t.clickText('Save route'); await t.sleep(800);
     check('a route is saved to disk', t.store.listRoutes().length === 1);
     await t.click('.sheet-head .icon-btn'); await t.sleep(300); await t.shot('03-route');
+    // a route built only from the right-click menu, in the order a person would: start, stop, stop, finish
+    await t.click('#btn-route'); await t.sleep(600);
+    const pickMenu = async (lon, lat, label) => { await t.mapClick(lon, lat, 'right'); await t.sleep(400); await t.clickText(label, '#context-menu'); await t.sleep(600); };
+    const stopRows = () => t.js(`[...document.querySelectorAll('#sheet .stop')].map((e) => e.querySelector('.role').textContent + ' ' + ((e.querySelector('.s') || {}).textContent || '')).join(' | ')`);
+    // the rows as "Role:longitude", longitude rounded to a whole degree
+    const rowLons = async () => (await stopRows()).split(' | ').map((r) => { const m = /^(Start|Finish|Stop \d+).*?(-\d+\.\d+)\s*$/.exec(r); return m ? `${m[1]}:${Math.round(+m[2])}` : r; }).join(' ');
+    await pickMenu(-106, 41, 'Make this the start');
+    await pickMenu(-103, 37, 'Add a stop here');
+    check('right-click "Add a stop here" works with only a start set', (await rowLons()) === 'Start:-106 Finish:-103', await stopRows());
+    await pickMenu(-93, 41, 'Add a stop here');
+    await pickMenu(-90, 37, 'Make this the finish');
+    check('start, two stops and a finish from the right-click menu, in order', (await rowLons()) === 'Start:-106 Stop 1:-103 Stop 2:-93 Finish:-90', await stopRows());
+    await pickMenu(-100, 35.5, 'Add a stop here');
+    check('one more stop goes in before the finish', (await rowLons()) === 'Start:-106 Stop 1:-103 Stop 2:-93 Stop 3:-100 Finish:-90', await stopRows());
+    await t.clickText('Add stop', '#sheet'); await t.sleep(400); await t.mapClick(-93, 35); await t.sleep(700);
+    check('the Add stop button then a click on the map adds a stop', (await rowLons()) === 'Start:-106 Stop 1:-103 Stop 2:-93 Stop 3:-100 Stop 4:-93 Finish:-90', await stopRows());
+    await t.shot('03b-menu-route');
+    await t.click('.sheet-head .icon-btn'); await t.sleep(300);
+    await t.js(`(() => { const d = [...document.querySelectorAll('#modal-root .dialog button')].find((b) => /Discard|Leave|Close without/.test(b.textContent)); if (d) d.click(); })(); 1`); await t.sleep(300);
     check('the how-to guide is built in', (await t.js(`fetch('./guide.html').then(r => r.text()).then(x => x.includes('How to use GoSeek Offline Maps'))`)) === true);
     // location: the lock, then the real call to Windows (a test machine usually has location off, which is a valid answer)
     check('location is locked before setup', (await t.js(`window.om.call('location:get')`)).reason === 'locked');
