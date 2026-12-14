@@ -15,6 +15,7 @@ const fs = require('node:fs');
 const APP_ROOT = path.join(__dirname, '..');
 const DIST = path.join(APP_ROOT, 'dist');
 const ASSETS = path.join(APP_ROOT, 'assets');
+const ZIP_AREAS = path.join(ASSETS, 'zip-areas.bin'); // ZIP code areas for the whole country, shipped with the app
 const TESTING = !app.isPackaged && !!process.env.OM_TEST_SCRIPT;
 
 // The installed app refuses to start with a debugging port open: another program could use one to look inside the window.
@@ -115,7 +116,6 @@ const MIME = {
 let win = null;
 let store = null;
 let packs = null;
-let zipPack = null;
 let search = null;
 let blockedRequests = 0;
 let locationLock = null;
@@ -151,7 +151,7 @@ function startAddressWorker() {
 function syncAddressFiles(none) {
   if (!addressWorker) return;
   const detail = none ? [] : packs.list().filter((p) => p.kind === 'detail' && p.maxZoom >= 14);
-  addressWorker.postMessage({ type: 'files', paths: detail.map((p) => p.file), zipAreas: !none && zipPack && zipPack.installed() ? zipPack.file : null, baseDb: path.join(ASSETS, 'search-base.db'), cacheFile: path.join(store.dataDir, 'address-cache.db'), signature: detail.map((p) => `${p.id}:${p.bytes}`).join('|') });
+  addressWorker.postMessage({ type: 'files', paths: detail.map((p) => p.file), zipAreas: !none && fs.existsSync(ZIP_AREAS) ? ZIP_AREAS : null, baseDb: path.join(ASSETS, 'search-base.db'), cacheFile: path.join(store.dataDir, 'address-cache.db'), signature: detail.map((p) => `${p.id}:${p.bytes}`).join('|') });
 }
 const addressOther = new Map();
 function addressReverse(lat, lon) {
@@ -286,10 +286,6 @@ function handlers() {
   h('packs:checkUpdates', () => packs.checkUpdates({ latestKey: TESTING ? process.env.OM_TEST_LATEST : undefined }));
   h('packs:updateAll', () => packs.updateAll({ sourceUrl: TESTING ? process.env.OM_TEST_SOURCE : undefined, latestKey: TESTING ? process.env.OM_TEST_LATEST : undefined }));
   h('app:restart', () => { if (TESTING) return false; setTimeout(() => { app.relaunch(); app.quit(); }, 250); return true; });
-  h('zip:state', () => zipPack.info());
-  h('zip:download', () => zipPack.download({ sourceUrl: TESTING ? process.env.OM_TEST_ZIP_SOURCE : undefined }));
-  h('zip:cancel', () => zipPack.cancel());
-  h('zip:remove', () => zipPack.remove());
   h('download:state', () => packs.state());
   h('download:prepare', (spec, opts) => packs.prepare(spec, { autoStart: !!(opts && opts.autoStart), sourceUrl: TESTING ? process.env.OM_TEST_SOURCE : undefined }));
   h('download:begin', () => packs.begin());
@@ -424,7 +420,6 @@ app.whenReady().then(() => {
   fs.mkdirSync(dir, { recursive: true });
   const { Store } = require('./store');
   const { Packs } = require('./packs');
-const { ZipPack } = require('./zippack');
   const { Search } = require('./search');
   store = new Store(dir);
   search = new Search([path.join(ASSETS, 'search-base.db')]);
@@ -433,7 +428,8 @@ const { ZipPack } = require('./zippack');
     powerSave: { start: () => powerSaveBlocker.start('prevent-app-suspension'), stop: (id) => { if (id != null && powerSaveBlocker.isStarted(id)) powerSaveBlocker.stop(id); } },
   });
   const { LocationLock } = require('./location');
-  zipPack = new ZipPack({ mapsDir: packs.mapsDir, onEvent: send, release: async () => { syncAddressFiles(true); await new Promise((r) => setTimeout(r, 350)); }, reload: () => syncAddressFiles() });
+  // version 0.3.5 offered the ZIP code areas as a download into the maps folder. They ship with the app now, so that copy is removed.
+  for (const f of ['zip-areas.bin', 'zip-areas.json', 'zip-areas.download', 'zip-areas.bin.part']) fs.rmSync(path.join(packs.mapsDir, f), { force: true });
   locationLock = new LocationLock({ store, onState: (s) => send('location:state', s), onGps: (g) => send('location:gps', g), testNmea: TESTING ? process.env.OM_TEST_NMEA : null, testPosition: TESTING ? process.env.OM_TEST_LOCATION : null });
   Menu.setApplicationMenu(null);
   protocol.handle('om', serve);
@@ -456,6 +452,5 @@ app.on('web-contents-created', (_e, contents) => {
 app.on('window-all-closed', () => app.quit());
 app.on('before-quit', async () => {
   try { await packs.shutdown(); } catch { /* ignore */ }
-  try { if (zipPack) await zipPack.shutdown(); } catch { /* ignore */ }
   try { search.close(); store.close(); } catch { /* ignore */ }
 });

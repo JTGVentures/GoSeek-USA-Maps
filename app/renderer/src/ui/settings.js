@@ -13,7 +13,6 @@ function showTerms() {
 
 let current = null; // open settings modal
 let dl = { status: 'idle' };
-let zip = { installed: false, status: 'idle' };
 const day = (iso) => new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 const buildDay = (b) => (b && /^\d{8}/.test(b) ? day(Date.UTC(+b.slice(0, 4), +b.slice(4, 6) - 1, +b.slice(6, 8), 12)) : null);
 let picked = new Set();
@@ -22,8 +21,6 @@ let choosing = false;
 export function initDownloads() {
   onEvent('download:state', (s) => { dl = s; syncPill(); if (current) current.redrawMaps(); });
   api('download:state').then((s) => { dl = s; syncPill(); });
-  onEvent('zip:state', (s) => { const was = zip; zip = s; if (current) current.redrawMaps(); if (s.installed && !was.installed && was.status !== 'idle') toast('ZIP code areas are ready', 4000); });
-  api('zip:state').then((s) => { zip = s; });
 }
 // The small status box under the Settings button: shows a map download at a glance and opens Settings, Maps.
 let lastStatus = 'idle';
@@ -88,7 +85,7 @@ export async function openSettings(startPane = 'maps') {
   function packCard(p) {
     const isStarter = p.kind === 'starter';
     return h('div', { class: 'card' }, h('div', { class: 'top' },
-      h('span', { class: 't' }, h('div', { class: 'n' }, p.name), h('div', { class: 's' }, isStarter ? `Comes with the app. The whole world at low detail, with terrain.` : `Street level, ${formatBytes(p.bytes)}${p.created ? `. Downloaded ${new Date(p.created).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}` : ''}${p.build ? `, with map data from ${new Date(Date.UTC(+p.build.slice(0, 4), +p.build.slice(4, 6) - 1, +p.build.slice(6, 8), 12)).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}` : ''}`)),
+      h('span', { class: 't' }, h('div', { class: 'n' }, p.name), h('div', { class: 's' }, isStarter ? `Comes with the app. The whole world at low detail, with terrain, plus ZIP code areas for the whole United States.` : `Street level, ${formatBytes(p.bytes)}${p.created ? `. Downloaded ${new Date(p.created).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}` : ''}${p.build ? `, with map data from ${new Date(Date.UTC(+p.build.slice(0, 4), +p.build.slice(4, 6) - 1, +p.build.slice(6, 8), 12)).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}` : ''}`)),
       isStarter ? h('button', { class: 'btn sm', disabled: true, title: 'This map comes with the app. It is always on this computer and needs no download.' }, icon('check'), 'Built in') : h('button', { class: 'btn sm danger', onClick: async () => {
         if (!(await confirmDialog({ title: `Remove the ${p.name} map?`, message: `This deletes the downloaded map file (${formatBytes(p.bytes)}) from this computer. Your places and routes are not affected. You can download it again later.`, confirmLabel: 'Remove map', danger: true }))) return;
         await api('packs:remove', p.id); toast('Map removed');
@@ -190,26 +187,6 @@ export async function openSettings(startPane = 'maps') {
     } }, icon('download'), h('span', null, 'Update maps'));
     return h('div', { class: 'btn-row', style: { margin: '2px 0 4px' } }, btn);
   }
-  // ---- ZIP code areas ----
-  function zipCard() {
-    const z = zip; const mb = (b) => formatBytes(b || 0);
-    if (z.status === 'downloading' || z.status === 'building') {
-      const pct = z.totalBytes ? z.doneBytes / z.totalBytes : 0;
-      return h('div', { class: 'card', id: 'zip-card' }, h('div', { class: 'n' }, z.status === 'building' ? 'Getting the ZIP code areas ready' : 'Downloading ZIP code areas'),
-        h('div', { class: 'progress' + (z.status === 'building' || !z.totalBytes ? ' indet' : '') }, h('i', { style: { width: `${(pct * 100).toFixed(1)}%` } })),
-        h('div', { class: 's' }, z.status === 'building' ? 'Almost done.' : `${mb(z.doneBytes)}${z.totalBytes ? ` of ${mb(z.totalBytes)}` : ''}`),
-        h('div', { class: 'btn-row' }, h('span', { class: 'grow' }), h('button', { class: 'btn sm', onClick: () => api('zip:cancel') }, 'Cancel')));
-    }
-    if (z.installed) {
-      return h('div', { class: 'card', id: 'zip-card' }, h('div', { class: 'top' }, h('span', { class: 't' }, h('div', { class: 'n' }, 'ZIP code areas'),
-        h('div', { class: 's' }, `On this computer. ${z.records ? z.records.toLocaleString() + ' ZIP code areas, ' : ''}${mb(z.bytes)}${z.created ? `. Downloaded ${day(z.created)}` : ''}. Addresses and spots on the map show the ZIP code area they fall in.`)),
-        h('button', { class: 'btn sm danger', onClick: async () => { if (await confirmDialog({ title: 'Remove the ZIP code areas?', message: 'Addresses go back to showing the nearest ZIP code. You can download the areas again later.', confirmLabel: 'Remove', danger: true })) { zip = await api('zip:remove'); drawMaps(); } } }, 'Remove')));
-    }
-    return h('div', { class: 'card', id: 'zip-card' }, h('div', { class: 'top' }, h('span', { class: 't' }, h('div', { class: 'n' }, 'ZIP code areas'),
-      h('div', { class: 's' }, 'Optional. Shows the ZIP code area any address or spot falls in, in place of the nearest ZIP code. One download for the whole country from the U.S. Census Bureau: about 64 MB to fetch, about 50 MB on your drive.'),
-      z.status === 'error' ? h('div', { class: 'error-text' }, z.error) : null),
-      h('button', { class: 'btn sm primary', onClick: async () => { zip = await api('zip:download'); drawMaps(); } }, icon('download'), z.status === 'error' ? 'Try again' : 'Download')));
-  }
   let lastSpec = null; let packsNow = app.packs;
   async function start(spec) {
     lastSpec = spec; choosing = false;
@@ -223,7 +200,6 @@ export async function openSettings(startPane = 'maps') {
     regions = await api('packs:regions');
     pane.replaceChildren(...[
       h('h3', null, 'On this computer'), restartCard(), ...packs.filter((p) => p.kind !== 'relief').map(packCard), updateRow(packs),
-      h('h3', null, 'ZIP codes'), zipCard(),
       h('h3', null, 'Get detailed maps'),
       h('p', null, 'Downloading is the only time this app uses the internet, and only for maps you chose. Map data comes from OpenStreetMap and is refreshed daily at the source.'),
       ...[downloadBlock()].flat(),
@@ -267,7 +243,7 @@ export async function openSettings(startPane = 'maps') {
     pane.replaceChildren(
       h('h3', null, 'How this app stays private'),
       h('div', { class: 'card' }, h('div', { class: 'n' }, 'The map never goes online'), h('div', { class: 's' }, 'Every map tile, label, search result, route and set of directions comes from files on this computer. The map window is blocked from making any internet request at all.')),
-      h('div', { class: 'card' }, h('div', { class: 'n' }, 'One exception, and you start it'), h('div', { class: 's' }, 'Downloading or updating a map connects to a public map server, and downloading the ZIP code areas connects to the U.S. Census Bureau, only after you press the button in Settings. Each is a plain download of public data. Nothing about you, your places or this app is sent, and nothing can reach in through it. As with any download, the server can see your internet address.')),
+      h('div', { class: 'card' }, h('div', { class: 'n' }, 'One exception, and you start it'), h('div', { class: 's' }, 'Downloading or updating a map connects to a public map server, only after you press the button in Settings. It is a plain download of public map data. Nothing about you, your places or this app is sent, and nothing can reach in through it. As with any download, that server can see your internet address.')),
       h('div', { class: 'card' }, h('div', { class: 'n' }, 'Nothing can connect in'), h('div', { class: 's' }, 'The app does not listen for connections, has no account, no ads and no usage tracking.')),
       locationCard,
       h('p', null, `Internet requests blocked from the map window since launch: ${info.blockedRequests}.`));

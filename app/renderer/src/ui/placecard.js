@@ -47,7 +47,12 @@ function openTemp(t, { fly }) {
   };
   const subEl = h('div', { class: 'sub' }, sub);
   // say what is at this spot, from the downloaded map
-  if (!t.kind || t.kind === 'point' || t.kind === 'coords') api('search:reverse', t.lat, t.lon).then((w) => { if (w && w.street && subEl.isConnected) subEl.textContent = `Near ${w.number ? w.number + ' ' : ''}${w.street}${w.place ? ', ' + w.place : ''}${w.zip && w.zipExact ? ' ' + w.zip : ''}. Not saved yet`; }).catch(() => {});
+  if (!t.kind || t.kind === 'point' || t.kind === 'coords') api('search:reverse', t.lat, t.lon).then((w) => {
+    if (!w || !subEl.isConnected) return;
+    const zip = w.zip && w.zipExact ? w.zip : '';
+    if (w.street) subEl.textContent = `Near ${w.number ? w.number + ' ' : ''}${w.street}${w.place ? ', ' + w.place : ''}${zip ? ' ' + zip : ''}. Not saved yet`;
+    else if (zip) subEl.textContent = `${w.place ? w.place + ' ' : 'ZIP code '}${zip}. Not saved yet`;
+  }).catch(() => {});
   showSheet([
     h('div', { class: 'sheet-head' }, h('h2', null, title, subEl),
       h('button', { class: 'icon-btn', title: 'Close', onClick: closeSheet }, icon('x'))),

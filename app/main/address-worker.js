@@ -18,7 +18,8 @@ parentPort.on('message', (m) => {
     files = [];
     for (const p of m.paths) { try { files.push(new TileFile(p)); } catch { /* skip unreadable file */ } }
     files.sort((a, b) => b.header.maxZoom - a.header.maxZoom);
-    engine = files.length ? new AddressSearch({ files, baseDb: m.baseDb, cacheFile: m.cacheFile, signature: m.signature, zipAreas: m.zipAreas }) : null;
+    // with no street-level map there are no streets to search, but the ZIP code of a spot still works
+    try { engine = files.length || m.zipAreas ? new AddressSearch({ files, baseDb: m.baseDb, cacheFile: m.cacheFile, signature: m.signature, zipAreas: m.zipAreas }) : null; } catch { engine = null; }
     return;
   }
   if (m.type === 'reverse') {
@@ -29,7 +30,7 @@ parentPort.on('message', (m) => {
   }
   if (m.type === 'query') {
     let result;
-    try { result = engine ? engine.query(m.text, { lat: m.lat, lon: m.lon }) : { results: [], more: false, noMap: true }; } catch (e) { result = { results: [], more: false, error: e.message }; }
+    try { result = engine && files.length ? engine.query(m.text, { lat: m.lat, lon: m.lon }) : { results: [], more: false, noMap: true }; } catch (e) { result = { results: [], more: false, error: e.message }; }
     parentPort.postMessage({ id: m.id, result });
     if (result.more && !pumping) { pumping = true; setImmediate(pump); }
   }

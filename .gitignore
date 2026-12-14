@@ -4,3 +4,4 @@ release/
 *.log
 .DS_Store
 app/renderer/src/icons.generated.js
+app/assets/zip-areas.bin

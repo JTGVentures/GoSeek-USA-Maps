@@ -39,6 +39,8 @@ for (const f of fs.readdirSync(locales)) if (f !== 'en-US.pak') fs.rmSync(path.j
 // The app itself: plain files under resources/app (no build step needed on Windows)
 const appDir = path.join(outDir, 'resources', 'app');
 fs.rmSync(path.join(outDir, 'resources', 'default_app.asar'), { force: true });
+// the ZIP code areas are made by tools/build-zip-areas.mjs and must be in place before packaging
+if (!fs.existsSync(path.join(root, 'assets', 'zip-areas.bin'))) { console.error('assets/zip-areas.bin is missing. Run: node tools/build-zip-areas.mjs'); process.exit(1); }
 for (const dir of ['main', 'dist', 'assets']) fs.cpSync(path.join(root, dir), path.join(appDir, dir), { recursive: true });
 fs.writeFileSync(path.join(appDir, 'package.json'), JSON.stringify({ name: pkg.name, productName: pkg.productName, version: pkg.version, description: pkg.description, main: pkg.main, author: pkg.author }, null, 2));
 

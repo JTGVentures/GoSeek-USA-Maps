@@ -37,7 +37,7 @@ Import this repository in Vercel. `vercel.json` already points Vercel at the `si
 
 - The map window loads only files that ship with the app (the `om://` scheme). Every other request is cancelled, and the browser engine is told that no internet host exists. See `app/main/main.js`.
 - The only code that opens a connection is the map downloader in `app/main/packs.js` and `app/main/extract.js`, and only after the user presses a download button.
-- The optional ZIP code areas come from one public file at the U.S. Census Bureau (`app/main/zippack.js`), fetched only when the user presses Download.
+- ZIP code areas for the whole country ship inside the app (`app/assets/zip-areas.bin`, read by `app/main/zipareas.js`). The file is made on the build machine by `node tools/build-zip-areas.mjs` and is not kept in this repository.
 - A map update is the same download as a first download. The new file is saved beside the old one and swapped in at the next start (`applyUpdates` in `app/main/packs.js`).
 - The app never listens for connections.
 - Find my location is off until the user sets a password. It runs only while turned on, turns itself off, and the position is never written to disk. A USB GPS receiver is only read from, never written to. See `app/main/location.js`.

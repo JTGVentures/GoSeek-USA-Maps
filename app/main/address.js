@@ -310,7 +310,8 @@ class AddressSearch {
 
   // What is at this spot: the nearest street, the nearest house number when one is close, and the town.
   reverse(lat, lon) {
-    if (!this.files.length || !Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    if (!this.files.length) { const z = this.zipAt(lat, lon); return z && z.exact ? { street: null, number: null, place: z.place || null, zip: z.zip, zipExact: true } : null; }
     const wx = wxOf(lon); const wy = wyOf(lat); const m = mpu(wy); const s = TILE * 2;
     const tx = Math.floor(wx / s); const ty = Math.floor(wy / s);
     let street = null; let sd = Infinity;

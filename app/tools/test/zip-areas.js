@@ -1,19 +1,17 @@
-// Test for the ZIP code areas: reading the Census download format, the lookups, and the download itself.
-//   node tools/test/zip-areas.js          made-up shapes served from this computer
-//   node tools/test/zip-areas.js --real   also fetches the real Census Bureau file (needs the internet)
+// Test for the ZIP code areas: reading a zipped shapefile, the compact storage, and the lookups.
+//   node tools/test/zip-areas.js           made-up shapes
+//   node tools/test/zip-areas.js --asset   also checks the real file that ships with the app (assets/zip-areas.bin)
 'use strict';
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const http = require('node:http');
 const zlib = require('node:zlib');
 const { build, ZipAreas } = require('../../main/zipareas');
-const { ZipPack } = require('../../main/zippack');
 
 let failed = 0;
 const check = (name, ok, extra = '') => { if (!ok) failed++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra ? '  [' + extra + ']' : '')); };
 
-// ---- a small shapefile, written the way the Census files are ----
+// ---- a small shapefile, laid out like the real one ----
 function polygonRecord(rings) {
   const pts = rings.flat(); const parts = []; let n = 0; for (const r of rings) { parts.push(n); n += r.length; }
   const b = Buffer.alloc(44 + parts.length * 4 + pts.length * 16);
@@ -75,54 +73,31 @@ const sq = (x0, y0, x1, y1, hole) => (hole ? [[x0, y0], [x1, y0], [x1, y1], [x0,
   a.close(); check('closed file answers nothing', a.find(40.2, -99.8) === null);
   let bad = false; try { build(path.join(dir, 'areas.bin'), path.join(dir, 'x.bin')); } catch { bad = true; } check('a file that is not a zip is refused', bad);
 
-  // ---- the download, from a server on this computer (with a redirect, as real servers do) ----
-  let slow = false;
-  const server = http.createServer((req, res) => {
-    if (req.url === '/moved.zip') { res.writeHead(302, { location: '/real.zip' }); return res.end(); }
-    if (req.url === '/missing.zip') { res.writeHead(404); return res.end(); }
-    res.writeHead(200, { 'content-length': zipBuf.length });
-    if (!slow) return res.end(zipBuf);
-    res.write(zipBuf.subarray(0, 200)); // then hangs, so the test can cancel
-  });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const base = `http://127.0.0.1:${server.address().port}`;
-  const maps = path.join(dir, 'maps'); fs.mkdirSync(maps);
-  const events = []; let released = 0; let reloaded = 0;
-  const pack = new ZipPack({ mapsDir: maps, onEvent: (c, p) => events.push(p.status), release: async () => { released++; }, reload: () => { reloaded++; } });
-  const wait = async (fn, ms = 8000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (fn()) return true; await new Promise((r) => setTimeout(r, 40)); } return false; };
-  check('nothing installed at first', !pack.info().installed);
-  pack.download({ sourceUrl: base + '/missing.zip' });
-  await wait(() => pack.info().status === 'error');
-  check('a missing file is reported, nothing is installed', pack.info().status === 'error' && /404/.test(pack.info().error) && !pack.info().installed, pack.info().error);
-  pack.cancel(); check('the error can be cleared', pack.info().status === 'idle');
-  slow = true; pack.download({ sourceUrl: base + '/real.zip' });
-  await wait(() => pack.info().doneBytes > 0); pack.cancel(); await wait(() => pack.info().status === 'idle');
-  check('a download can be cancelled and leaves nothing behind', pack.info().status === 'idle' && fs.readdirSync(maps).length === 0, fs.readdirSync(maps).join());
-  slow = false; pack.download({ sourceUrl: base + '/moved.zip' });
-  await wait(() => pack.info().installed && pack.info().status === 'idle');
-  const got = pack.info();
-  check('downloads, follows the redirect, builds and installs', got.installed && got.records === 3 && !!got.created, JSON.stringify(got));
-  check('only the lookup file and its note are kept', fs.readdirSync(maps).sort().join() === 'zip-areas.bin,zip-areas.json', fs.readdirSync(maps).join());
-  check('the address search is told to let go and reopen', released === 1 && reloaded === 1, `${released}/${reloaded}`);
-  const b = new ZipAreas(pack.file); check('the installed file answers', b.find(41, -99) === '22222'); b.close();
-  await pack.remove(); check('remove deletes it', !pack.info().installed && fs.readdirSync(maps).length === 0);
-  server.close();
+  // ---- long edges and repeated points survive the compact storage ----
+  const big = shapefile([
+    { code: '59001', rings: [[[-112, 45], [-112, 47.5], [-112, 47.5], [-108, 47.5], [-108, 45], [-112, 45]]] }, // edges far longer than one stored step, and a repeated point
+    { code: '59002', rings: [sq(-108, 45, -107.99999, 45.00001)] }, // about a meter across
+  ]);
+  const bigZip = path.join(dir, 'big.zip'); fs.writeFileSync(bigZip, zipOf([['b.shp', big.shp], ['b.dbf', big.dbf]]));
+  const bigOut = path.join(dir, 'big.bin'); const bi = build(bigZip, bigOut); const bz = new ZipAreas(bigOut);
+  check('a very large area keeps its shape', bz.find(46, -110) === '59001' && bz.find(47.49, -111.99) === '59001' && bz.find(47.51, -110) === null && bz.find(46, -107.9) === null, JSON.stringify(bi));
+  check('long edges are stored as several short steps', bi.points > 6, String(bi.points));
+  bz.close();
 
-  // ---- the real file ----
-  if (process.argv.includes('--real')) {
-    const real = new ZipPack({ mapsDir: maps, onEvent: () => {} });
-    const t0 = Date.now(); real.download();
-    const ok = await wait(() => real.info().installed || real.info().status === 'error', 600000);
-    const r = real.info();
-    console.log('real download:', JSON.stringify({ ok, seconds: Math.round((Date.now() - t0) / 1000), status: r.status, error: r.error, records: r.records, MB: r.bytes ? +(r.bytes / 1e6).toFixed(1) : null, downloadedMB: +(r.doneBytes / 1e6).toFixed(1) }));
-    if (r.installed) {
-      const z = new ZipAreas(real.file);
-      const spots = { 'Beverly Hills city hall': [34.0731, -118.4004, '90210'], 'Albany, NY capitol area': [42.6526, -73.7562, null], 'Denver capitol area': [39.7392, -104.9849, null], 'middle of Lake Michigan': [43.5, -87.0, 'none'] };
-      for (const [name, [lat, lon, want]] of Object.entries(spots)) { const code = z.find(lat, lon); console.log(`  ${name}: ${code}`); if (want) check(`real data: ${name}`, want === 'none' ? code === null : code === want, String(code)); else check(`real data: ${name} has a ZIP code`, /^\d{5}$/.test(code || ''), String(code)); }
-      check('real data: about 33,000 areas', r.records > 30000 && r.records < 36000, String(r.records));
-      const t1 = process.hrtime.bigint(); for (let i = 0; i < 2000; i++) z.find(30 + (i % 180) / 10, -120 + (i % 400) / 10); console.log('  lookup time:', (Number(process.hrtime.bigint() - t1) / 2000 / 1000).toFixed(0), 'microseconds each');
+  // ---- the file that ships with the app ----
+  const asset = path.join(__dirname, '..', '..', 'assets', 'zip-areas.bin');
+  if (process.argv.includes('--asset')) {
+    check('the app has its ZIP code areas file', fs.existsSync(asset));
+    if (fs.existsSync(asset)) {
+      const z = new ZipAreas(asset);
+      const spots = { 'Beverly Hills city hall': [34.0731, -118.4004, '90210'], 'Albany, New York capitol': [42.6526, -73.7562, '12207'], 'Denver capitol': [39.7392, -104.9849, '80203'], 'middle of Lake Michigan': [43.5, -87.0, null] };
+      for (const [name, [lat, lon, want]] of Object.entries(spots)) { const code = z.find(lat, lon); check(`shipped file: ${name}`, code === want, String(code)); }
+      check('shipped file: about 33,000 areas', z.count > 30000 && z.count < 36000, String(z.count));
+      const mb = fs.statSync(asset).size / 1e6; check('shipped file: under 30 MB', mb < 30, mb.toFixed(1) + ' MB');
+      let hits = 0; const t1 = process.hrtime.bigint(); for (let i = 0; i < 4000; i++) if (z.find(30 + (i % 180) / 10, -120 + (i % 400) / 10)) hits++;
+      const each = Number(process.hrtime.bigint() - t1) / 4000 / 1000; check('shipped file: lookups are quick', each < 500, `${each.toFixed(0)} microseconds each, ${hits} of 4000 spots in an area`);
       z.close();
-    } else check('real data: the Census file downloads and installs', false, r.error || r.status);
+    }
   }
   console.log(failed ? `FAIL: ${failed} checks failed` : 'PASS: ZIP code areas');
   process.exit(failed ? 1 : 0);

@@ -12,9 +12,9 @@ const CALLS = [
   'packs:list', 'packs:read', 'packs:regions', 'packs:remove', 'packs:import',
   'download:state', 'download:prepare', 'download:begin', 'download:stop', 'download:dismiss',
   'search:query', 'search:address', 'search:reverse',
-  'packs:checkUpdates', 'packs:updateAll', 'app:restart', 'zip:state', 'zip:download', 'zip:cancel', 'zip:remove', 'location:status', 'location:setup', 'location:unlock', 'location:lock', 'location:change', 'location:recover', 'location:remove', 'location:use', 'location:get', 'window:print', 'file:saveText', 'file:savePdf', 'capture:grab', 'capture:savePng', 'capture:drop', 'file:openText', 'backup:run', 'shell:openDataFolder', 'clipboard:write',
+  'packs:checkUpdates', 'packs:updateAll', 'app:restart', 'location:status', 'location:setup', 'location:unlock', 'location:lock', 'location:change', 'location:recover', 'location:remove', 'location:use', 'location:get', 'window:print', 'file:saveText', 'file:savePdf', 'capture:grab', 'capture:savePng', 'capture:drop', 'file:openText', 'backup:run', 'shell:openDataFolder', 'clipboard:write',
 ];
-const EVENTS = ['download:state', 'packs:changed', 'theme:changed', 'location:state', 'location:gps', 'zip:state'];
+const EVENTS = ['download:state', 'packs:changed', 'theme:changed', 'location:state', 'location:gps'];
 
 contextBridge.exposeInMainWorld('om', {
   call: (channel, ...args) => {

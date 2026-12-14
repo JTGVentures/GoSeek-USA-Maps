@@ -15,20 +15,24 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
       - run: sudo apt-get update && sudo apt-get install -y nsis
+      # The ZIP code areas that ship inside the app are built once and kept between runs.
+      - id: zipareas
+        uses: actions/cache@v4
+        with:
+          path: app/assets/zip-areas.bin
+          key: zip-areas-2020-v2-${{ runner.os }}
+      - if: steps.zipareas.outputs.cache-hit != 'true'
+        working-directory: app
+        run: node tools/build-zip-areas.mjs
       - working-directory: app
         run: |
           npm ci
           node --expose-gc tools/test/download-memory.js
           PIECES=2000 node --expose-gc tools/test/download-memory.js
           node tools/test/download-resume.js assets/overview.pmtiles
-          node tools/test/zip-areas.js
+          node tools/test/zip-areas.js --asset
           node tools/package-win.mjs
           node tools/build-installer.mjs
-      # The real Census Bureau file. It needs their server to answer, so a failure here does not block the build.
-      - name: ZIP code areas from the Census Bureau
-        continue-on-error: true
-        working-directory: app
-        run: node tools/test/zip-areas.js --real
       - uses: actions/upload-artifact@v4
         with:
           name: installer
@@ -40,12 +44,21 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
+      # The ZIP code areas that ship inside the app are built once and kept between runs.
+      - id: zipareas
+        uses: actions/cache@v4
+        with:
+          path: app/assets/zip-areas.bin
+          key: zip-areas-2020-v2-${{ runner.os }}
+      - if: steps.zipareas.outputs.cache-hit != 'true'
+        working-directory: app
+        run: node tools/build-zip-areas.mjs
       - working-directory: app
         shell: pwsh
         run: |
           npm ci
           npm run build
-          node tools/test/zip-areas.js
+          node tools/test/zip-areas.js --asset
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $env:OM_TEST_SCRIPT = 'tools/dev/harness.js'
           $env:OM_SCENARIO = 'tools/dev/ci-smoke.js'

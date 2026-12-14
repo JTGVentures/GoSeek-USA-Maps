@@ -82,7 +82,7 @@ PAGES['index'] = dict(
   {feature('Private by design, and you can check', '<p>The app goes online for one thing only: downloading a map when you press the button. It sends nothing about you or your places.</p>' + ul('The map window cannot make internet requests', 'The app never accepts incoming connections', 'Your data sits in one folder you can back up or delete', 'Location stays off until you turn it on with your own password') + '<p><a class="more" href="security">How the app keeps your data safe</a></p>', 'privacy', 'The Privacy page in Settings explaining that the map never goes online and nothing can connect in.')}
 
   <section class="next">
-    <h2>New in versions 0.3.4 and 0.3.5</h2>
+    <h2>New in versions 0.3.4 to 0.3.6</h2>
     <div class="cols">
       <div>
         <ul>
@@ -97,7 +97,7 @@ PAGES['index'] = dict(
           <li>Recovery code saved as a ready-to-print PDF</li>
           <li>N, E, S and W on the edges of the map</li>
           <li>The date each map was downloaded</li>
-          <li>ZIP code areas from the U.S. Census Bureau</li>
+          <li>ZIP code areas for the whole country, built in</li>
         </ul>
       </div>
     </div>
@@ -112,7 +112,7 @@ PAGES['maps'] = dict(
     body=page_head('Maps and search', 'The whole United States, from the globe down to your street, stored on your own drive.') + feature(
         'From the globe down to your street',
         '<p>Zoom out and the map becomes a globe with natural terrain. Zoom in and it turns into clean roads, towns and highways, then streets, buildings and businesses once you add a street-level map for your states.</p>' + ul(
-            'A starter map of the whole country is built in',
+            'A starter map of the whole country is built in, with ZIP code areas',
             'Street-level maps cover all 50 states, DC, Puerto Rico and the U.S. Virgin Islands',
             'Download by state or for the whole country, with the size shown before you start',
             'One button updates your maps to the newest map data, and each map shows the day you downloaded it',
@@ -122,7 +122,7 @@ PAGES['maps'] = dict(
         '<p>Type a place and results appear as you type. Search reads the same maps that are on your computer, so it works anywhere.</p>' + ul(
             'Street addresses with house numbers',
             'Towns, cities and ZIP codes',
-            'Optional ZIP code areas from the U.S. Census Bureau, so any address or spot shows the ZIP code area it falls in',
+            'ZIP code areas for the whole country built in, so any address or spot shows its ZIP code',
             'Coordinates in decimal, degrees or USNG / MGRS grid',
             'Your own pins and routes, by name or by a word in the note'),
         'search', 'Typing a house number and street in the search bar shows matching addresses with the town and ZIP code.', flip=True, anchor='search') + feature(
@@ -260,10 +260,15 @@ PAGES['whats-new'] = dict(
     body=page_head("What's new", 'An early build that gets better every week. Here is what just landed and what is next.') + '''
   <section class="log">
     <article>
+      <h2>Version 0.3.6</h2>
+      <ul>
+        <li><b>ZIP codes built in.</b> ZIP code areas for the whole United States now come with the app. Click any spot or look up any address and its ZIP code is there, with no download and no internet.</li>
+      </ul>
+    </article>
+    <article>
       <h2>Version 0.3.5</h2>
       <ul>
         <li><b>Update maps.</b> One button checks for newer map data and downloads it again for the maps you have. Your current maps keep working until it is done, and the app switches when it restarts.</li>
-        <li><b>ZIP code areas.</b> An optional download from the U.S. Census Bureau, about 64 MB for the whole country. Addresses and spots on the map then show the ZIP code area they fall in.</li>
       </ul>
     </article>
     <article>

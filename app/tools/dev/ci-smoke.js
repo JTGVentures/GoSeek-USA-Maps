@@ -71,6 +71,10 @@ module.exports = async (t) => {
     check('the box on the map says so', /No GPS receiver found|Nothing plugged in is sending GPS data|could not be read on this computer/.test(await t.js(`document.querySelector('#loc-box').innerText`)));
     await t.js(`window.om.call('location:lock')`);
     check('location turns off', (await t.js(`window.om.call('location:get')`)).reason === 'locked' && (await t.js(`document.querySelector('#loc-box').hidden`)));
+    // ZIP code areas ship with the app: a spot answers with its ZIP code even with no street map downloaded
+    const zipSpot = await t.js(`window.om.call('search:reverse', 34.0731, -118.4004)`);
+    check('the built-in ZIP code areas answer inside the app', !!zipSpot && zipSpot.zip === '90210' && zipSpot.zipExact === true, JSON.stringify(zipSpot));
+    check('open water has no ZIP code', (await t.js(`window.om.call('search:reverse', 43.5, -87.0)`)) === null);
     // saving files: a PDF page and a picture of the map
     const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'om-save-')); process.env.OM_TEST_SAVE_DIR = outDir;
     const pdf = await t.js(`window.om.call('file:savePdf', { defaultName: 'test page.pdf', html: '<!doctype html><html><body><h1>GoSeek</h1><p>Test page</p></body></html>' })`);
