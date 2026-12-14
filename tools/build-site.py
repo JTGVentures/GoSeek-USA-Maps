@@ -82,7 +82,7 @@ PAGES['index'] = dict(
   {feature('Private by design, and you can check', '<p>The app goes online for one thing only: downloading a map when you press the button. It sends nothing about you or your places.</p>' + ul('The map window cannot make internet requests', 'The app never accepts incoming connections', 'Your data sits in one folder you can back up or delete', 'Location stays off until you turn it on with your own password') + '<p><a class="more" href="security">How the app keeps your data safe</a></p>', 'privacy', 'The Privacy page in Settings explaining that the map never goes online and nothing can connect in.')}
 
   <section class="next">
-    <h2>New in versions 0.3.4 to 0.3.7</h2>
+    <h2>New in versions 0.3.4 to 0.3.8</h2>
     <div class="cols">
       <div>
         <ul>
@@ -259,6 +259,13 @@ PAGES['whats-new'] = dict(
     desc='New features in GoSeek Offline Maps, what is in the app today and what is in development.',
     body=page_head("What's new", 'An early build that gets better every week. Here is what just landed and what is next.') + '''
   <section class="log">
+    <article>
+      <h2>Version 0.3.8</h2>
+      <ul>
+        <li><b>Simpler route dots.</b> Each stretch of a route has one blue dot, on the line, in the middle. Drag it to send that stretch another way. Dragging no longer adds more dots.</li>
+        <li><b>Markers where they belong.</b> Stops and dots are drawn exactly on their spot. In earlier builds they could appear shifted away from the route.</li>
+      </ul>
+    </article>
     <article>
       <h2>Version 0.3.7</h2>
       <ul>

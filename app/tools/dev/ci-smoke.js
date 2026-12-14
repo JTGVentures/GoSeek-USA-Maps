@@ -61,6 +61,11 @@ module.exports = async (t) => {
     check('one more stop goes in before the finish', (await rowLons()) === 'Start:-106 Stop 1:-103 Stop 2:-93 Stop 3:-100 Finish:-90', await stopRows());
     await t.clickText('Add stop', '#sheet'); await t.sleep(400); await t.mapClick(-93, 35); await t.sleep(700);
     check('the Add stop button then a click on the map adds a stop', (await rowLons()) === 'Start:-106 Stop 1:-103 Stop 2:-93 Stop 3:-100 Stop 4:-93 Finish:-90', await stopRows());
+    // every marker and dot of the route must sit on the line that is drawn, not beside it
+    const offLine = await t.js(`(() => { const map = window.__omMap; const cr = map.getCanvas().getBoundingClientRect(); const lines = map.getSource('draft').serialize().data.features.filter((f) => f.geometry.type === 'LineString').map((f) => f.geometry.coordinates.map((c) => map.project(c)));
+      const far = (p) => { let best = Infinity; for (const l of lines) for (let i = 1; i < l.length; i++) { const a = l[i - 1], b = l[i]; const dx = b.x - a.x, dy = b.y - a.y; const k = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1))); best = Math.min(best, Math.hypot(p.x - a.x - k * dx, p.y - a.y - k * dy)); } return best; };
+      const all = [...document.querySelectorAll('.vertex')].map((e) => { const r = e.getBoundingClientRect(); return Math.round(far({ x: r.x + r.width / 2 - cr.x, y: r.y + r.height / 2 - cr.y }) * 10) / 10; }); return { count: all.length, worst: Math.max(...all) }; })()`);
+    check('all ' + offLine.count + ' markers and dots of the route sit on its line', offLine.count >= 6 && offLine.worst <= 6, JSON.stringify(offLine));
     await t.shot('03b-menu-route');
     await t.click('.sheet-head .icon-btn'); await t.sleep(300);
     await t.js(`(() => { const d = [...document.querySelectorAll('#modal-root .dialog button')].find((b) => /Discard|Leave|Close without/.test(b.textContent)); if (d) d.click(); })(); 1`); await t.sleep(300);

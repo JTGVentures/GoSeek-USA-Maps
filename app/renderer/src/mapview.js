@@ -5,7 +5,7 @@ import { installTileProtocol, setPacks as setTilePacks } from './tiles.js';
 import { COLORS, colorOf, pinIconName, POI_KINDS, POI_GROUPS } from './catalog.js';
 import { ICON_PATHS } from './icons.generated.js';
 import { distance, formatDistance } from './geo.js';
-import { h } from './dom.js';
+import { h, icon } from './dom.js';
 
 const PIN_W = 40; const PIN_H = 50; const RATIO = 2;
 const glyphCache = new Map();
@@ -298,7 +298,7 @@ class PathEditor {
     this.handles = handles; this.onChange = onChange; this.onState = onState;
     this.adding = lettered ? (this.points.length < 2 ? 'ends' : false) : 'free';
     this.markers = []; this.labelMarkers = []; this.handleMarkers = []; this.cursor = null;
-    this.line = null; this.legRanges = null; this.pending = false; this.dragPreview = null;
+    this.line = null; this.legRanges = null; this.pending = false; this.dragPreview = null; this.roadMode = false;
     this.alts = []; this.bubbles = []; this.mainLabel = null; this.onPickAlt = null;
     this.syncDoubleClick();
     this.render();
@@ -316,8 +316,8 @@ class PathEditor {
   }
   setColor(color) { this.color = color; this.render(); }
   // A road-following line to show in place of straight lines between the points. ranges: per leg [from, to] indexes.
-  setLine(line, ranges) { this.line = line && line.length > 1 ? line : null; this.legRanges = this.line ? ranges || null : null; this.pending = false; if (!this.line) { this.alts = []; this.mainLabel = null; } this.drawLine(); this.renderHandles(); this.renderBubbles(); }
-  setPending() { this.pending = true; this.drawLine(); }
+  setLine(line, ranges) { this.line = line && line.length > 1 ? line : null; this.legRanges = this.line ? ranges || null : null; this.pending = false; this.roadMode = !!this.line; if (!this.line) { this.alts = []; this.mainLabel = null; } this.drawLine(); this.renderHandles(); this.renderBubbles(); }
+  setPending() { this.pending = true; this.drawLine(); this.renderHandles(); }
   // Other ways to go, shown faintly with a time on each. alts: [{ key, line, label }]. mainLabel: text for the chosen one.
   setAlternates(alts, mainLabel) { this.alts = alts || []; this.mainLabel = mainLabel || null; this.drawLine(); this.renderBubbles(); }
   renderBubbles() {
@@ -408,7 +408,7 @@ class PathEditor {
       else el = h('div', { class: 'vertex', title: 'Drag to move' });
       if (this.lettered && !p.via) el.style.background = colorOf(this.color); else el.style.borderColor = colorOf(this.color);
       const m = new maplibregl.Marker({ element: el, draggable: true, anchor: 'center' }).setLngLat([p.lon, p.lat]).addTo(this.map);
-      m.on('drag', () => { const ll = m.getLngLat(); this.points[i] = { ...this.points[i], lat: ll.lat, lon: ll.lng, name: this.points[i].placeId ? undefined : this.points[i].name, placeId: undefined }; if (this.line) this.pending = true; this.drawLine(); this.renderLabels(); });
+      m.on('drag', () => { const ll = m.getLngLat(); this.points[i] = { ...this.points[i], lat: ll.lat, lon: ll.lng, name: this.points[i].placeId ? undefined : this.points[i].name, placeId: undefined }; if (this.line && !this.pending) { this.pending = true; this.renderHandles(); } this.drawLine(); this.renderLabels(); });
       m.on('dragend', () => this.changed());
       el.addEventListener('click', (e) => e.stopPropagation());
       if (p.via) el.addEventListener('dblclick', (e) => { e.stopPropagation(); e.preventDefault(); this.remove(i); });
@@ -419,21 +419,49 @@ class PathEditor {
     this.drawLine();
   }
 
-  // Small dots in the middle of each stretch: drag one to bend the route through another spot
+  // True when the line on the map follows the roads and matches the points as they are now.
+  // While a new route is being worked out the old line no longer matches, so this is false until it arrives.
+  byRoad() { return !!(this.line && !this.pending && this.legRanges && this.legRanges.length === this.points.length - 1); }
+  // The spot half way along the road line between two places in it.
+  static middleOf(line, from, to) {
+    const a = Math.max(0, Math.min(from, to)); const b = Math.min(line.length - 1, Math.max(from, to));
+    if (b <= a) return line[a];
+    const k = Math.cos((line[a][1] * Math.PI) / 180); let total = 0; const len = [];
+    for (let i = a; i < b; i++) { const d = Math.hypot((line[i + 1][0] - line[i][0]) * k, line[i + 1][1] - line[i][1]); len.push(d); total += d; }
+    let left = total / 2;
+    for (let i = a; i < b; i++) { const d = len[i - a]; if (left <= d) { const f = d ? left / d : 0; return [line[i][0] + (line[i + 1][0] - line[i][0]) * f, line[i][1] + (line[i + 1][1] - line[i][1]) * f]; } left -= d; }
+    return line[b];
+  }
+
+  // The bending dots. On a route that follows the roads there is exactly one per stretch between two stops,
+  // and it always sits on the line: in the middle of the stretch, or where the person last dragged it.
+  // Drag it to send that stretch another way. A route drawn by hand keeps a dot on every piece of the path.
   renderHandles() {
     for (const m of this.handleMarkers) m.remove();
     this.handleMarkers = [];
     // no bending dots while a stop is being placed or a path drawn: a click on the line must reach the map
     if (!this.handles || this.points.length < 2 || this.adding === 'draw' || this.adding === 'stop') return;
-    for (let i = 0; i + 1 < this.points.length; i++) {
+    const road = this.byRoad(); const n = this.points.length;
+    // a dragged dot is drawn on the road it snapped to, so it never floats beside the line
+    this.points.forEach((p, i) => {
+      if (!p.via || !this.markers[i]) return;
+      const el = this.markers[i].getElement(); el.classList.toggle('bend', !!this.roadMode);
+      if (this.roadMode) { el.title = 'Drag to send the route another way. Double-click to put it back.'; el.style.background = colorOf(this.color); el.style.borderColor = '#fff'; if (!el.firstChild) el.append(icon('move')); }
+      if (road) this.markers[i].setLngLat(this.line[this.legRanges[i][0]]);
+    });
+    // a road route waiting for its new line shows no fresh dots: they would sit beside the road until the line arrives
+    if (this.roadMode && !road) return;
+    for (let i = 0; i + 1 < n; i++) {
       const a = this.points[i]; const b = this.points[i + 1];
-      let at = [(a.lon + b.lon) / 2, (a.lat + b.lat) / 2];
-      const range = this.line && this.legRanges && this.legRanges[i];
-      if (range && range[1] > range[0]) at = this.line[Math.round((range[0] + range[1]) / 2)];
+      if (road) {
+        // only stretches with no dragged dot get a fresh one
+        if (a.via || b.via) continue;
+      }
+      const at = road ? PathEditor.middleOf(this.line, this.legRanges[i][0], this.legRanges[i][1]) : [(a.lon + b.lon) / 2, (a.lat + b.lat) / 2];
       const pa = this.map.project([a.lon, a.lat]); const pb = this.map.project([b.lon, b.lat]);
       if (Math.hypot(pa.x - pb.x, pa.y - pb.y) < 46) continue; // too close together to grab
-      const el = h('div', { class: 'vertex handle', title: 'Drag to bend the route through another spot' });
-      el.style.borderColor = colorOf(this.color);
+      const el = h('div', { class: 'vertex handle' + (road ? ' bend' : ''), title: 'Drag to send the route another way' });
+      if (road) { el.style.background = colorOf(this.color); el.style.borderColor = '#fff'; el.append(icon('move')); } else el.style.borderColor = colorOf(this.color);
       const m = new maplibregl.Marker({ element: el, draggable: true, anchor: 'center' }).setLngLat(at).addTo(this.map);
       m.on('drag', () => { const ll = m.getLngLat(); this.dragPreview = [[a.lon, a.lat], [ll.lng, ll.lat], [b.lon, b.lat]]; this.drawLine(); });
       m.on('dragend', () => { const ll = m.getLngLat(); this.dragPreview = null; this.points.splice(i + 1, 0, { lat: ll.lat, lon: ll.lng, via: true }); this.changed(); });

@@ -19,7 +19,7 @@ upload folder folder-plus check menu corner-up-right locate wifi-off hard-drive 
 ellipsis shield-check sun-moon milestone circle-dot save file-up file-down undo-2 list crosshair hospital sailboat tree-pine signpost
 door-open battery-charging siren store school hammer coffee beer shopping-basket book-open shirt graduation-cap library mail bus ship palette
 drama umbrella flower-2 paw-print toilet glass-water scissors smartphone trophy sandwich pill stethoscope plug-zap armchair croissant
-film dumbbell tree-deciduous hotel corner-up-left leaf folder-open circle-help usb crop printer locate-off`.split(/\s+/).filter(Boolean);
+film dumbbell tree-deciduous hotel corner-up-left leaf folder-open circle-help usb crop printer locate-off move`.split(/\s+/).filter(Boolean);
 const iconData = {};
 for (const name of ICONS) {
   const svg = fs.readFileSync(path.join(root, 'node_modules/lucide-static/icons', name + '.svg'), 'utf8');
