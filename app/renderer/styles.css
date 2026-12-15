@@ -242,10 +242,16 @@ svg.ic { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none
 #attr-btn { font-size: 11px; color: var(--ink-2); padding: 2px 7px; border-radius: 8px; background: color-mix(in srgb, var(--paper) 78%, transparent); }
 #attr-btn:hover { color: var(--ink); }
 
-#hud { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 6; background: var(--paper); border-radius: 18px; box-shadow: var(--shadow-2); padding: 10px 10px 10px 18px; display: flex; align-items: center; gap: 16px; max-width: calc(100% - 520px); }
+/* The measure bar sits between the things in the bottom corners and never on top of them: centred when the window is wide,
+   lifted above the corner pieces when it is narrow or a panel is open. One row whenever there is room for one. */
+#hud { position: absolute; left: 290px; right: 290px; bottom: 22px; margin: 0 auto; width: fit-content; max-width: 760px; z-index: 6; background: var(--paper); border-radius: 18px; box-shadow: var(--shadow-2); padding: 10px 10px 10px 18px; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px 18px; }
+#hud > div:first-child { flex: 1 1 auto; min-width: 150px; }
 #hud .big { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; white-space: nowrap; }
 #hud .rest { color: var(--ink-2); font-size: 13px; }
-#hud .tools { display: flex; gap: 6px; }
+#hud .tools { display: flex; gap: 6px; flex: 0 0 auto; margin-left: auto; }
+#hud .tools .btn { white-space: nowrap; }
+@media (max-width: 1180px) { #hud { left: 16px; right: 78px; bottom: 104px; } }
+body:has(#sheet:not([hidden])) #hud { left: calc(var(--left-w) + 30px); right: 78px; bottom: 104px; flex-wrap: wrap; }
 
 #context-menu { position: absolute; z-index: 20; min-width: 228px; background: var(--paper); border-radius: 14px; box-shadow: var(--shadow-2); padding: 6px; }
 .menu-item { display: flex; align-items: center; gap: 11px; width: 100%; text-align: left; padding: 9px 12px; border-radius: 9px; font-weight: 500; }
@@ -254,13 +260,22 @@ svg.ic { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none
 .menu-coords { padding: 8px 12px 6px; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .menu-sep { height: 1px; background: var(--line); margin: 5px 8px; }
 
+.toast.with-action { display: flex; align-items: center; gap: 14px; padding: 7px 8px 7px 16px; pointer-events: auto; }
+.toast-action { background: var(--accent); color: var(--on-accent); border: 0; border-radius: 9px; padding: 7px 13px; font: 600 13.5px var(--font); cursor: pointer; white-space: nowrap; }
+.toast-action:hover { filter: brightness(1.08); }
 #toasts { position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); z-index: 40; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
 .toast { background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 12px; font-weight: 500; font-size: 14px; box-shadow: var(--shadow-2); animation: toast-in .16s ease-out; max-width: 520px; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(6px); } }
 
 /* ---- selected marker ---- */
-.sel-marker { width: 44px; height: 56px; pointer-events: none; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .35)); animation: drop .22s cubic-bezier(.2, .9, .3, 1.3); transform-origin: 50% 100%; }
+/* The drop-in movement belongs to the picture inside the pin, never to the pin itself: the map places the pin with a
+   transform, and an animated transform on the same element would replace it, so the pin would start in the map's top-left corner. */
+.sel-marker { width: 44px; height: 56px; pointer-events: none; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .35)); }
+.sel-marker > svg { display: block; animation: drop .22s cubic-bezier(.2, .9, .3, 1.3); transform-origin: 50% 100%; }
 @keyframes drop { from { transform: translateY(-14px) scale(.6); opacity: 0; } }
+/* Everything pinned to a spot on the map is placed by the map itself. Nothing may change how these are positioned,
+   or they drift away from their spot (the cause of the displaced dots in builds before 0.3.8). */
+.maplibregl-marker { position: absolute !important; top: 0 !important; left: 0 !important; animation: none !important; }
 .vertex { width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 3px solid var(--accent); box-shadow: 0 1px 3px rgba(0, 0, 0, .4); cursor: grab; }
 .vertex.lettered { width: 26px; height: 26px; border: 2px solid #fff; background: var(--accent); color: #fff; display: grid; place-items: center; font: 700 13px var(--font); }
 .seg-label { background: var(--paper); color: var(--ink); font: 600 12px var(--font); padding: 2px 7px; border-radius: 9px; box-shadow: var(--shadow-1); white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
@@ -378,7 +393,9 @@ svg.ic { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none
 .zoom button { width: 46px; height: 46px; }
 .zoom button:hover { background: var(--paper-2); }
 #offline-pill { height: 34px; padding: 0 15px 0 12px; border-radius: 17px; font-size: 13.5px; }
-#bottom-left { left: 16px; bottom: 14px; }
+#bottom-left { left: 16px; bottom: 14px; transition: left .18s ease; }
+/* with a panel open on the left, the GoSeek mark and the Offline light move beside it, so the light is never hidden */
+body:has(#sheet:not([hidden])) #bottom-left { left: calc(var(--left-w) + 30px); }
 .maplibregl-ctrl-bottom-left { left: 142px; bottom: 16px; }
 #attribution { right: 16px; bottom: 12px; }
 #attr-btn { font-size: 11.5px; padding: 4px 10px; border-radius: 12px; color: var(--ink-2); box-shadow: none; }

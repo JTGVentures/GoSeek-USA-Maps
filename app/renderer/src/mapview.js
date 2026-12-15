@@ -100,8 +100,10 @@ export class MapView {
     this.map.on('style.load', () => this.afterStyle());
     this.map.on('styleimagemissing', (e) => { const data = poiCache.get(e.id) || pinCache.get(e.id); if (data && !this.map.hasImage(e.id)) this.map.addImage(e.id, data, { pixelRatio: RATIO }); });
     this.map.on('click', (e) => this.onClick(e));
-    let lastContext = 0;
-    const context = (lngLat, x, y) => { if (Date.now() - lastContext < 700) return; lastContext = Date.now(); this.emit('context', { lat: lngLat.lat, lon: lngLat.lng, x, y }); };
+    // A press-and-hold on a touchscreen can also arrive as a right-click for the same press: only that second one is dropped.
+    // A right-click somewhere else always opens the menu, however quickly it follows.
+    let lastContext = { at: 0, x: 0, y: 0 };
+    const context = (lngLat, x, y) => { if (Date.now() - lastContext.at < 700 && Math.hypot(x - lastContext.x, y - lastContext.y) < 14) return; lastContext = { at: Date.now(), x, y }; this.emit('context', { lat: lngLat.lat, lon: lngLat.lng, x, y }); };
     // a right-click ends "add a stop" and drawing, but not the wait for a start and a finish
     this.map.on('contextmenu', (e) => { e.preventDefault(); if (this.editor && this.editor.lettered && (this.editor.adding === 'stop' || this.editor.adding === 'draw')) this.editor.setAdding(false); context(e.lngLat, e.originalEvent.clientX, e.originalEvent.clientY); });
     // Double-click ends point-by-point drawing
@@ -120,7 +122,7 @@ export class MapView {
     this.map.on('moveend', () => this.emit('moved', this.view()));
     this.map.on('zoomend', () => { if (this.editor && this.editor.handles) { this.editor.renderHandles(); this.editor.renderBubbles(); } });
     this.map.on('rotate', () => this.emit('rotated', this.map.getBearing()));
-    this.map.on('movestart', () => this.emit('movestart'));
+    this.map.on('movestart', (e) => this.emit('movestart', !!(e && e.originalEvent))); // true when a person moved the map, false when the app did
     this.selected = null;
     this.editor = null;
   }

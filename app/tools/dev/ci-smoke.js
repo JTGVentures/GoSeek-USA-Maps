@@ -68,7 +68,26 @@ module.exports = async (t) => {
     check('all ' + offLine.count + ' markers and dots of the route sit on its line', offLine.count >= 6 && offLine.worst <= 6, JSON.stringify(offLine));
     await t.shot('03b-menu-route');
     await t.click('.sheet-head .icon-btn'); await t.sleep(300);
+    // measure: the dots sit on the corners, Done asks, and the path can be saved as a route
+    await t.clickText('Measure', '#chips'); await t.sleep(400);
+    await t.mapClick(-104, 39); await t.mapClick(-101, 38); await t.mapClick(-99, 40); await t.sleep(400);
+    const mOff = await t.js(`(() => { const map = window.__omMap; const cr = map.getCanvas().getBoundingClientRect(); const line = map.getSource('draft').serialize().data.features.find((f) => f.geometry.type === 'LineString'); const px = line.geometry.coordinates.map((c) => map.project(c)); const dots = [...document.querySelectorAll('.maplibregl-marker.vertex')].map((e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2 - cr.x, y: r.y + r.height / 2 - cr.y }; }); const bad = [...document.querySelectorAll('.maplibregl-marker')].filter((e) => getComputedStyle(e).position !== 'absolute').length; return { dots: dots.length, bad, worst: Math.round(Math.max(...dots.map((d) => Math.min(...px.map((p) => Math.hypot(p.x - d.x, p.y - d.y))))) * 10) / 10 }; })()`);
+    check('the three dots of a measurement sit on its corners', mOff.dots === 3 && mOff.bad === 0 && mOff.worst <= 2.5, JSON.stringify(mOff));
+    await t.clickText('Done', '#hud'); await t.sleep(500);
+    check('Done asks whether to save the measurement', await t.js(`/Save this measurement/.test((document.querySelector('#modal-root .dialog') || { innerText: '' }).innerText)`));
+    await t.click('#measure-save'); await t.sleep(1200);
+    const mr = (await t.js(`window.om.call('routes:list')`)).find((r) => /^Measured path/.test(r.name));
+    check('the measurement is saved as a route with its three points', !!mr && mr.stops.length === 3 && mr.style === 'draw' && mr.distance_m > 1000, JSON.stringify(mr ? { name: mr.name, stops: mr.stops.length, style: mr.style } : null));
     await t.js(`(() => { const d = [...document.querySelectorAll('#modal-root .dialog button')].find((b) => /Discard|Leave|Close without/.test(b.textContent)); if (d) d.click(); })(); 1`); await t.sleep(300);
+    // the measure bar is one tidy row, and two right-clicks in quick succession both open the menu
+    await t.clickText('Measure', '#chips'); await t.sleep(400); await t.mapClick(-104, 39); await t.mapClick(-101, 38); await t.sleep(300);
+    const bar = await t.js(`(() => { const h = document.querySelector('#hud'); const a = h.children[0].getBoundingClientRect(); const b = h.querySelector('.tools').getBoundingClientRect(); const r = h.getBoundingClientRect(); return { oneRow: b.top < a.bottom - 4, inside: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, width: Math.round(r.width) }; })()`);
+    check('the measure bar is one row inside the window', bar.oneRow && bar.inside, JSON.stringify(bar));
+    await t.clickText('Done', '#hud'); await t.sleep(400); await t.click('#measure-discard'); await t.sleep(400);
+    check('Don\'t save clears the measurement', await t.js(`document.querySelector('#hud').hidden && !document.querySelector('.maplibregl-marker.vertex')`));
+    await t.mapClick(-104, 39, 'right'); await t.mapClick(-100, 38.5, 'right'); await t.sleep(300);
+    check('a second right-click straight after the first still opens the menu', await t.js(`!document.querySelector('#context-menu').hidden`));
+    await t.js(`document.querySelector('#context-menu').hidden = true; 1`);
     check('the how-to guide is built in', (await t.js(`fetch('./guide.html').then(r => r.text()).then(x => x.includes('How to use GoSeek Offline Maps'))`)) === true);
     // location: the lock, then the real call to Windows (a test machine usually has location off, which is a valid answer)
     check('location is locked before setup', (await t.js(`window.om.call('location:get')`)).reason === 'locked');

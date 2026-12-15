@@ -3,14 +3,16 @@
 Run from the repo root:  python3 tools/build-site.py
 The pages are plain HTML files. Vercel serves the site/ folder as it is.
 
-Pages: index (all features), gps (the GPS receiver shop page), checkout, security, whats-new, download.
+Pages: index (GoSeek Maps: every feature of the app), gps (the GPS receiver shop page), security (Security and Reliability:
+the maps and the receiver as one system), checkout, whats-new, download.
 The download link, version, and the receiver's price and checkout link are set in site/config.js."""
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.join(HERE, '..', 'site')
 
-NAV = [('./#features', 'Features'), ('./#maps', 'Maps'), ('./#routes', 'Routes'), ('gps', 'GPS receiver'), ('security', 'Security and reliability')]
+# Three tabs: the app (the home page, with every feature on it), the receiver, and the page that sells the two together.
+NAV = [('./', 'GoSeek Maps'), ('gps', 'GPS receiver'), ('security', 'Security and Reliability')]
 
 # Small line icons, 24 by 24.
 ICON = {
@@ -225,7 +227,8 @@ PAGES['index'] = dict(
         'Measure distance',
         '<p class="sec-sub">Press Measure and click points on the map. You get the length of each stretch, the running total and the bearing, in miles or kilometers.</p>' + ul(
             'Works anywhere on the map, on or off the road',
-            'One more click turns the path into a saved route'),
+            'Save the path as a route, exactly as you measured it',
+            'Done asks before it clears anything, so a measurement is never lost by accident'),
         win('measure', 'The measure tool showing two stretches across the Colorado mountains with their distances and the total at the bottom of the map.'),
         kind='tint', anchor='measure', eyebrow='Measure') + show(
         'Pins that hold what you need to remember',
@@ -272,9 +275,9 @@ PAGES['index'] = dict(
             'The app never accepts incoming connections',
             'Your data sits in one folder you can back up or delete',
             'A light on the map shows green Offline, or red while location is on') +
-        '<p><a class="more" href="security">How the app keeps your data safe, and keeps working</a></p>',
+        '<p><a class="more" href="security">See how the maps and the GPS receiver work as one closed system</a></p>',
         win('privacy', 'The Privacy page in Settings explaining that the map never goes online and nothing can connect in.'),
-        anchor='secure', eyebrow='Security and reliability') + f'''
+        anchor='secure', eyebrow='Security and Reliability') + f'''
   <section class="band tint" id="simple">
     <div class="wrap">
       <div class="sec-head">
@@ -442,21 +445,77 @@ PAGES['checkout'] = dict(
   </section>''')
 
 # ---------------------------------------------------------------- security and reliability
+# This page sells the whole system: the maps on your drive, the receiver that only listens, and the app that stays shut.
+EVERYTHING = CARDS[:6] + [
+    ('pin', 'Pins, notes and photos', 'Mark water, fuel, camps and rally points. Add notes and photos, and group pins into collections.', '#pins'),
+    ('printer', 'Capture and print', 'Save any part of the map as a PDF or a picture, in light colors that print clean.', '#capture'),
+] + CARDS[6:] + [
+    ('folder', 'One folder holds it all', 'Pins, routes, notes and photos sit in one folder you choose. Back it up or carry it to another computer.', '#secure'),
+]
+
+
+def photo(name, alt):
+    return f'<figure class="stage photo"><img loading="lazy" src="img/{name}.webp" width="1600" height="1200" alt="{alt}"></figure>'
+
+
 PAGES['security'] = dict(
-    title='Security and reliability | GoSeek Offline Maps',
-    desc='How GoSeek Offline Maps keeps your places, routes and location on your own computer, and why it keeps working for years with no internet.',
-    body=page_head('Security and reliability', 'Your places, routes and location stay on your computer, and the app keeps working with no internet for as long as you need it. Here is exactly how.') + show(
-        'The map cannot go online',
-        '<p class="sec-sub">The app goes online for one thing only: downloading a map when you press the button. Everything else is shut.</p>' + ul(
+    title='Security and Reliability | GoSeek Offline Maps',
+    desc='GoSeek Offline Maps and the GoSeek GPS receiver work as one closed system: maps on your own drive, a receiver that only listens, and an app that stays offline for as long as you need it.',
+    body=page_head('Security and Reliability', 'A map of the whole country and a position on it that belong to you alone. The maps are on your drive, the GPS receiver only listens, and nothing in between depends on anyone else.', f'''
+      <div class="cta-row">
+        <a class="btn big" href="download" data-download>{icon('download')}Download for Windows</a>
+        <a class="btn big ghost" href="gps">See the GPS receiver</a>
+      </div>
+      <ul class="trust"><li>{icon('check')}No account</li><li>{icon('check')}No tracking</li><li>{icon('check')}No internet needed</li><li>{icon('check')}No expiry date</li></ul>''') + show(
+        'Two products that make one closed system',
+        '<p class="sec-sub">GoSeek Offline Maps is the map. The GoSeek GPS receiver is your position on it. Together they do what a phone does with a signal, with no signal and with no one else involved.</p>' + ul(
+            '<b>The maps are downloaded once.</b> Pick your states and every road, town and address is saved on your own drive',
+            '<b>The receiver hears satellites.</b> It plugs into a USB port and has no way to send anything',
+            '<b>The app joins them and stays shut.</b> Search, directions and your position are worked out on your computer') +
+        '<p><a class="more" href="gps">Meet the GoSeek GPS receiver</a></p>',
+        photo('receiver-laptop', 'Design preview of a laptop running GoSeek Offline Maps with a blue location dot on the map and the GoSeek GPS receiver beside it.'),
+        anchor='system', eyebrow='The GoSeek system') + f'''
+  <section class="band tint" id="why">
+    <div class="wrap">
+      <div class="sec-head"><h2>Why that is safer for you</h2><p class="sec-sub">Most map apps work by sending your searches, your routes and your position to a company. This one has nowhere to send them.</p></div>
+      <div class="quad">
+        <div><b>{icon('lock')}</b><h3>No account to break into</h3><p>There is no sign-up, no profile and no password kept on a server. Nobody can leak a record that was never made.</p></div>
+        <div><b>{icon('pin')}</b><h3>No one sees where you go</h3><p>Every search, route, pin and note stays in one folder on your computer. The map window is blocked from the internet.</p></div>
+        <div><b>{icon('offline')}</b><h3>No signal to depend on</h3><p>Storms, outages, dead zones and crowded networks do not matter. The map and your position need none of them.</p></div>
+        <div><b>{icon('clock')}</b><h3>No date it stops working</h3><p>No license check, no forced update and no subscription. Installed with its maps, it runs for as long as the computer does.</p></div>
+      </div>
+    </div>
+  </section>
+''' + show(
+        'Maps that live on your drive',
+        '<p class="sec-sub">The app goes online for one thing only: downloading a map when you press the button. After that, everything is read from your own computer.</p>' + ul(
+            'Street level for all 50 states, with address, town, ZIP code and coordinate search',
+            'Driving, biking and walking directions worked out on your computer',
             'The map window is blocked from making any internet request',
             'The app never listens for incoming connections',
-            'No account, no ads, no usage tracking, no crash reports sent anywhere',
             'A counter in Settings shows how many requests were blocked'),
         win('privacy', 'The Privacy page in Settings explaining that the map never goes online and nothing can connect in.'),
-        kind='tint', anchor='security', eyebrow='Security') + f'''
-  <section class="band white">
+        anchor='security', eyebrow='The maps') + show(
+        'Your position, with nothing sent',
+        '<p class="sec-sub">A GPS receiver only listens. The app reads your position from it down the USB cable and shows it on the map. The position is never saved to a file and never sent anywhere.</p>' + ul(
+            'Works with no internet and no cell signal, anywhere with a view of the sky',
+            'Location stays off until you turn it on with your own password',
+            'It turns itself off after the time you choose, and one button turns it off right away',
+            'Directions can start from where you are, and the map follows you as you move') +
+        '<p><a class="more" href="gps">See the GoSeek GPS receiver</a></p>',
+        win('location-on', 'A street map of Albany, New York, with a blue dot for your position and a box that says location is on, using a USB GPS receiver with nine satellites.'),
+        kind='tint', flip=True, anchor='position', eyebrow='The GPS receiver') + show(
+        'You can always see what is on',
+        '<p class="sec-sub">A light at the bottom left of the map tells you whether anything is using the internet. There is never a moment when you have to guess.</p>' + ul(
+            '<b>Green, Offline.</b> Nothing is using the internet',
+            '<b>Amber.</b> A map download you started is running',
+            '<b>Red, Online.</b> Location is on through Wi-Fi, until you turn it off',
+            '<b>Red, GPS on.</b> A USB GPS receiver is giving your position, with no internet'),
+        win('online', 'A street map with a blue location dot. The light at the bottom left is red and says Online, and a box says location is on through Wi-Fi and turns off by itself in 15 minutes.'),
+        anchor='light', eyebrow='Always in view') + f'''
+  <section class="band tint">
     <div class="wrap">
-      <div class="sec-head"><h2>Built to stay closed</h2></div>
+      <div class="sec-head"><h2>Built to stay closed</h2><p class="sec-sub">What is under the hood, in plain words.</p></div>
       <div class="quad">
         <div><b>{icon('folder')}</b><h3>Your data is yours</h3><p>Pins, routes, notes and photos sit in one folder that you pick. Back it up, move it or delete it whenever you like.</p></div>
         <div><b>{icon('lock')}</b><h3>Location is locked</h3><p>Find my location needs your password every time, turns itself off, and is never written to a file.</p></div>
@@ -465,15 +524,7 @@ PAGES['security'] = dict(
       </div>
     </div>
   </section>
-''' + show(
-        'You can always see what is on',
-        '<p class="sec-sub">A light at the bottom left of the map tells you whether anything is using the internet.</p>' + ul(
-            '<b>Green, Offline.</b> Nothing is using the internet',
-            '<b>Amber.</b> A map download you started is running',
-            '<b>Red, Online.</b> Location is on through Wi-Fi, until you turn it off',
-            '<b>Red, GPS on.</b> A USB GPS receiver is giving your position, with no internet'),
-        win('online', 'A street map with a blue location dot. The light at the bottom left is red and says Online, and a box says location is on through Wi-Fi and turns off by itself in 15 minutes.'),
-        kind='tint', flip=True) + f'''
+
   <section class="band navy" id="reliability">
     <div class="wrap">
       <div class="sec-head"><p class="eyebrow">Reliability</p><h2>Built to keep working</h2><p class="sec-sub">A map you plan around has to be there when you open it, this year and years from now.</p></div>
@@ -489,7 +540,15 @@ PAGES['security'] = dict(
     </div>
   </section>
 
-  <section class="band white">
+  <section class="band white" id="included">
+    <div class="wrap">
+      <div class="sec-head"><h2>Everything that works with no internet</h2><p class="sec-sub">All of it is in the one free download. Nothing here is an extra, and nothing here needs a signal.</p></div>
+      <div class="cards">''' + ''.join(f'<a class="card" href="./{href}"><b>{icon(ic)}</b><h3>{t}</h3><p>{p}</p></a>' for ic, t, p, href in EVERYTHING) + '''</div>
+      <p class="keep"><a class="more" href="./">See every feature on the GoSeek Maps page</a></p>
+    </div>
+  </section>
+
+  <section class="band tint">
     <div class="wrap narrow">
       <h2>What it does not do</h2>
       <p class="sec-sub">Knowing the limits is part of trusting a tool.</p>
@@ -498,14 +557,17 @@ PAGES['security'] = dict(
         <li>Maps get older until you update them. New roads appear after you press Update maps.</li>
         <li>Wi-Fi location needs the internet. A USB GPS receiver does not.</li>
         <li>The app does not encrypt your saved data. Turn on the drive encryption that comes with Windows to protect a lost or stolen laptop.</li>
+        <li>The GoSeek GPS receiver is still in development. Until it ships, the app works with a standard USB GPS receiver.</li>
       </ul>
     </div>
   </section>
 ''' + faq('Plain answers',
         ('Can anyone see my pins or where I have been?', 'No. Your places are stored only on your computer. There is no account and no server on our side that could hold them.'),
+        ('Do I need the GPS receiver for the app to be secure?', 'No. The maps, search, directions and your saved places are private with or without it. The receiver adds one thing: your own position on the map with no internet.'),
+        ('Can a GPS receiver be used to track me?', 'A GPS receiver only listens to satellites. It has no way to send your position anywhere. The app shows the position on the map and does not save it.'),
         ('What does the app send when it downloads or updates a map?', 'Only the request for the map area you picked, to a public map server. As with any download, that server can see your internet address. It gets nothing about you, your pins or your routes, and it cannot reach into the app. The new map is saved beside the old one and swapped in on your own computer.'),
         ('What happens to my position when location is on?', 'With a USB GPS receiver, nothing leaves the computer. With Wi-Fi, Windows itself sends the list of nearby networks to Microsoft to work out where you are. The app shows the position on the map and does not save it or send it anywhere.'),
-        ('Will it still work if the internet is down for years?', 'Yes. Everything already on the computer keeps working: maps, search, directions, your routes and printing. The maps simply stay as they were on the day you downloaded them.'),
+        ('Will it still work if the internet is down for years?', 'Yes. Everything already on the computer keeps working: maps, search, directions, your routes, printing and a USB GPS receiver. The maps simply stay as they were on the day you downloaded them.'),
         ('Is my data encrypted?', 'The app keeps your data as ordinary files so you can back them up and they stay fast. To protect them if the laptop is lost or stolen, turn on the drive encryption that comes with Windows (BitLocker or Device encryption). It covers this app and everything else on the drive.'),
         ('Why does Windows warn me when I install it?', 'This is an early build and the installer is not yet signed with a publisher certificate, so Windows may show a warning for an unknown publisher. Signing is planned before the full release.')) + DOWNLOAD_BAND)
 
@@ -570,7 +632,7 @@ PAGES['download'] = dict(
 
 def render(slug, page):
     def cur(href):
-        return ' aria-current="page"' if href == slug else ''
+        return ' aria-current="page"' if href == slug or (href == './' and slug == 'index') else ''
     nav = ''.join(f'<a href="{href}"{cur(href)}>{label}</a>' for href, label in NAV)
     cart = f'<a class="cart" href="checkout"{cur("checkout")} aria-label="Cart and checkout">{icon("cart")}<span>Cart</span><b data-cart-count hidden>0</b></a>'
     return f'''<!doctype html>
@@ -613,9 +675,9 @@ def render(slug, page):
           <a class="btn line" href="checkout">{icon("cart")}Checkout</a>
         </div>
       </div>
-      <nav aria-label="Features"><h4>The app</h4><a href="./#features">Features</a><a href="./#maps">Maps and search</a><a href="./#routes">Directions and routes</a><a href="./#export">Save and export</a><a href="./#location">Location and GPS</a><a href="whats-new">What's new</a></nav>
+      <nav aria-label="GoSeek Maps"><h4>GoSeek Maps</h4><a href="./#features">Features</a><a href="./#maps">Maps and search</a><a href="./#routes">Directions and routes</a><a href="./#export">Save and export</a><a href="./#location">Location and GPS</a><a href="whats-new">What's new</a></nav>
       <nav aria-label="Shop"><h4>GPS hardware</h4><a href="gps">GoSeek GPS receiver</a><a href="gps#how">How it works</a><a href="checkout">Cart and checkout</a></nav>
-      <nav aria-label="Trust"><h4>Trust</h4><a href="security">Security</a><a href="security#reliability">Reliability</a><a href="download">Download</a></nav>
+      <nav aria-label="Security and Reliability"><h4>Security and Reliability</h4><a href="security#system">The GoSeek system</a><a href="security#security">Security</a><a href="security#reliability">Reliability</a><a href="download">Download</a></nav>
     </div>
     <div class="foot-fine">
       <p>GoSeek Offline Maps is published by JTG Ventures.</p>

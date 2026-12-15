@@ -35,10 +35,12 @@ export function clear(el) { while (el.firstChild) el.removeChild(el.firstChild);
 export function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
 
 let toastTimer = null;
-export function toast(message, ms = 2600) {
+// A short note at the bottom of the window. action: { label, onClick } adds one button to it, for undoing what just happened.
+export function toast(message, ms = 2600, action = null) {
   const root = $('#toasts');
   clear(root);
-  root.append(h('div', { class: 'toast' }, message));
+  root.append(h('div', { class: 'toast' + (action ? ' with-action' : '') }, h('span', null, message),
+    action ? h('button', { class: 'toast-action', onClick: () => { clearTimeout(toastTimer); clear(root); action.onClick(); } }, action.label) : null));
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => clear(root), ms);
 }

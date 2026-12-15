@@ -10,7 +10,7 @@ import { initSearch, clearSearch } from './ui/search.js';
 import { openPlace } from './ui/placecard.js';
 import { openSaved } from './ui/saved.js';
 import { openRoutePlanner } from './ui/routeplanner.js';
-import { startMeasure, stopMeasure } from './ui/measure.js';
+import { startMeasure, closeMeasure } from './ui/measure.js';
 import { openSettings, initDownloads } from './ui/settings.js';
 import { needsSetup, runSetup } from './ui/setup.js';
 import { initLocation, locationUsed } from './ui/location.js';
@@ -69,22 +69,22 @@ function showContextMenu({ lat, lon, x, y }) {
 function hideContextMenu() { $('#context-menu').hidden = true; }
 
 // ---- actions shared across the interface ----
-function routeTo(p) {
+async function routeTo(p) {
   if (app.mode === 'route' && app.hooks.routeAdd) return app.hooks.routeAdd(p, 'finish');
-  stopMeasure();
+  if (!(await closeMeasure())) return;
   // with Find my location on, directions start from the blue dot
   const me = app.view.me;
   if (me) openRoutePlanner(null, [{ lat: me.lat, lon: me.lon, name: 'My location' }, p]);
   else openRoutePlanner(null, [p], { finishPinned: true });
 }
-function routeFrom(p) {
+async function routeFrom(p) {
   if (app.mode === 'route' && app.hooks.routeAdd) return app.hooks.routeAdd(p, 'start');
-  stopMeasure();
+  if (!(await closeMeasure())) return;
   openRoutePlanner(null, [p]);
 }
 function routeStop(p) { if (app.mode === 'route' && app.hooks.routeAdd) app.hooks.routeAdd(p, 'stop'); }
-function measureFrom(p) { if (app.mode === 'measure') stopMeasure(); startMeasure(p); }
-function openRoute(route, seed) { stopMeasure(); clearSearch(); openRoutePlanner(route, seed || []); }
+async function measureFrom(p) { if (!(await closeMeasure())) return; startMeasure(p); }
+async function openRoute(route, seed) { if (!(await closeMeasure())) return; clearSearch(); openRoutePlanner(route, seed || []); }
 
 function onPick(hit) {
   hideContextMenu();
@@ -104,15 +104,15 @@ function buildChrome() {
   $('#btn-menu').append(icon('menu'));
   $('#btn-clear').append(icon('x'));
   $('#btn-route').append(icon('corner-up-right'));
-  $('#btn-menu').addEventListener('click', () => { stopMeasure(); openSaved(); });
+  $('#btn-menu').addEventListener('click', async () => { if (await closeMeasure()) openSaved(); });
   $('#btn-route').addEventListener('click', () => { if (app.mode === 'route') closeSheet(); else openRoute(null); });
 
   const chip = (key, label, ic, tip, fn) => h('button', { class: 'chip', 'data-chip': key, 'aria-pressed': 'false', title: tip, onClick: fn }, icon(ic), h('span', null, label));
   $('#chips').append(
-    chip('saved', 'Saved', 'bookmark', 'Your pins, grouped into collections', () => { stopMeasure(); openSaved('places'); }),
-    chip('routes', 'Routes', 'route', 'Your saved routes', () => { stopMeasure(); openSaved('routes'); }),
+    chip('saved', 'Saved', 'bookmark', 'Your pins, grouped into collections', async () => { if (await closeMeasure()) openSaved('places'); }),
+    chip('routes', 'Routes', 'route', 'Your saved routes', async () => { if (await closeMeasure()) openSaved('routes'); }),
     chip('measure', 'Measure', 'ruler', 'Click points on the map to measure distance', () => startMeasure()),
-    chip('capture', 'Capture', 'crop', 'Save a picture of the map as a PDF to print, or as a PNG picture', () => { stopMeasure(); startCapture(); }));
+    chip('capture', 'Capture', 'crop', 'Save a picture of the map as a PDF to print, or as a PNG picture', async () => { if (await closeMeasure()) startCapture(); }));
 
   $('#top-right').append(
     h('button', { class: 'round', id: 'btn-theme', title: 'Switch between light and dark', onClick: () => setTheme(resolveTheme() === 'dark' ? 'light' : 'dark') }),
@@ -135,7 +135,8 @@ function keyboard() {
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
     if (e.key === 'Escape') {
       if (!$('#context-menu').hidden) return hideContextMenu();
-      if (app.mode === 'measure') { if (app.view.editor && app.view.editor.adding && app.view.editor.points.length > 1) return app.view.editor.setAdding(false); return stopMeasure(); }
+      { const open = document.querySelector('.export-menu'); if (open) return open.remove(); } // Esc closes an open menu first, not the panel under it
+      if (app.mode === 'measure') { if (app.view.editor && app.view.editor.adding && app.view.editor.points.length > 1) return app.view.editor.setAdding(false); return closeMeasure(); }
       if (app.mode === 'route' && app.view.editor && (app.view.editor.adding === 'stop' || app.view.editor.adding === 'draw')) return app.view.editor.adding === 'draw' ? app.view.editor.finishDrawing() : app.view.editor.setAdding(false);
       if (typing) return document.activeElement.blur();
       if (!$('#sheet').hidden) return closeSheet();
@@ -180,7 +181,7 @@ async function start() {
   };
   app.view.on('pick', onPick)
     .on('context', showContextMenu)
-    .on('movestart', () => { hideContextMenu(); })
+    .on('movestart', (byHand) => { if (byHand) hideContextMenu(); }) // the app moving the map by itself (a route arriving) must not close a menu that was just opened
     .on('moved', debounce((v) => { if (!locationUsed()) saveSetting('lastView', v); }, 600))
     .on('rotated', (b) => { $('#compass svg').style.transform = `rotate(${-b}deg)`; });
 

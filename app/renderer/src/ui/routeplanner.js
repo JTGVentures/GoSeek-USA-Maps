@@ -33,12 +33,13 @@ const TURN_ICONS = { left: 'corner-up-left', right: 'corner-up-right', 'slight-l
 const clock = (secondsFromNow) => new Date(Date.now() + secondsFromNow * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 // route: existing saved route, or null for a new one. seed: stops to start with.
-export async function openRoutePlanner(route, seed = [], { finishPinned = false } = {}) {
+// draft: a route that was closed before it was saved, brought back as it was.
+export async function openRoutePlanner(route, seed = [], { finishPinned = false, draft = null } = {}) {
   const canRoute = await api('routes:ready');
-  let r = route
+  let r = draft ? { ...draft, stops: draft.stops.map((s) => ({ ...s })) } : route
     ? { ...route, style: route.style || 'draw', stops: route.stops.map((s) => ({ ...s })) }
     : { id: null, name: '', color: 'blue', mode: 'drive', style: canRoute ? 'fast' : 'draw', stops: seed.map((s) => ({ ...s })), path: null };
-  let dirty = !route && seed.length > 0;
+  let dirty = draft ? true : !route && seed.length > 0;
   let result = null; // the answer for the chosen course
   let notice = null; // why part of the route is a straight line
   let working = false; let token = 0; let showSteps = false; let moved = false;
@@ -54,6 +55,12 @@ export async function openRoutePlanner(route, seed = [], { finishPinned = false 
   const swatches = h('div', { class: 'swatches' });
   const modeSeg = h('div', { class: 'seg' });
   const saveBtn = h('button', { class: 'btn primary grow', onClick: save }, icon('save'), 'Save route');
+  // shown once the route exists on this computer, which includes the moment after it is first saved
+  const deleteBtn = h('button', { class: 'btn danger', id: 'btn-delete-route', title: 'Delete route', hidden: !(route || r.id), onClick: async () => {
+    if (!(await confirmDialog({ title: `Delete "${r.name || 'this route'}"?`, message: 'The saved route is removed from this computer. It cannot be undone.', confirmLabel: 'Delete', danger: true }))) return;
+    if (r.id) await api('routes:delete', r.id);
+    dirty = false; closeSheet(); await reloadData(); toast('Route deleted');
+  } }, icon('trash-2'));
 
   const editor = app.view.startEditor({
     points: r.stops, lettered: true, color: r.color, routeId: r.id, finishPinned, handles: true,
@@ -305,7 +312,7 @@ export async function openRoutePlanner(route, seed = [], { finishPinned = false 
     if (!r.name.trim()) { r.name = `${stopName(stops[0].s, 0, stops.length)} to ${stopName(stops[stops.length - 1].s, stops.length - 1, stops.length)}`; nameInput.value = r.name; }
     const t = totalsNow();
     const saved = await api('routes:save', { ...r, stops: r.stops.map(({ open, ...s }) => s), name: r.name.trim(), distance_m: t.meters, duration_s: t.seconds, path: byRoad() && result ? result.line : null });
-    r.id = saved.id; editor.routeId = saved.id; dirty = false;
+    r.id = saved.id; editor.routeId = saved.id; dirty = false; deleteBtn.hidden = false;
     await reloadData();
     toast('Route saved on this computer');
   }
@@ -347,6 +354,7 @@ export async function openRoutePlanner(route, seed = [], { finishPinned = false 
     menu.style.left = Math.max(8, Math.min(b.left, window.innerWidth - m.width - 8)) + 'px';
     menu.style.top = Math.max(8, b.top - m.height - 8) + 'px';
     const away = (ev) => { if (!menu.contains(ev.target) && !opener.contains(ev.target)) { menu.remove(); document.removeEventListener('mousedown', away, true); } };
+    window.addEventListener('resize', () => menu.remove(), { once: true }); // a menu placed for the old window size is closed, never left stranded
     setTimeout(() => document.addEventListener('mousedown', away, true), 0);
   }
   async function exportPdf() {
@@ -365,11 +373,7 @@ export async function openRoutePlanner(route, seed = [], { finishPinned = false 
       h('div', { class: 'field' }, h('span', null, 'Line color'), swatches),
       h('div', { class: 'btn-row' }, saveBtn,
         h('button', { class: 'btn', id: 'btn-export', title: 'Export this route: turn-by-turn directions as a PDF, a GPX file for GPS units, or a picture of the map', onClick: exportMenu }, icon('file-down'), 'Export'),
-        route || r.id ? h('button', { class: 'btn danger', title: 'Delete route', onClick: async () => {
-          if (!(await confirmDialog({ title: `Delete "${r.name || 'this route'}"?`, message: 'The saved route is removed from this computer. It cannot be undone.', confirmLabel: 'Delete', danger: true }))) return;
-          if (r.id) await api('routes:delete', r.id);
-          dirty = false; closeSheet(); await reloadData(); toast('Route deleted');
-        } }, icon('trash-2')) : null)),
+        deleteBtn)),
   ], {
     onClose: () => {
       token++;
@@ -379,7 +383,8 @@ export async function openRoutePlanner(route, seed = [], { finishPinned = false 
       app.mode = null; app.hooks.routeAdd = null;
       document.querySelector('#btn-route').classList.remove('on');
       app.view.stopEditor();
-      if (dirty && r.stops.length > 1) toast('Route closed without saving');
+      // an unsaved route is not lost the moment its panel closes: one press brings it back exactly as it was
+      if (dirty && r.stops.length > 1) { const kept = { ...r, stops: r.stops.map(({ open, ...s }) => s) }; toast('Route closed without saving', 15000, { label: 'Reopen', onClick: () => openRoutePlanner(kept.id ? kept : null, [], { draft: kept }) }); }
     },
   });
   if (r.stops.length > 1) { app.view.fitPoints(r.stops); if (byRoad()) plan(); }
