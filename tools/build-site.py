@@ -192,7 +192,7 @@ PAGES['index'] = dict(
         kind='navy', anchor='routes', eyebrow='Routes') + show(
         'Create your own route',
         '<p class="sec-sub">Take the route the app suggests and make it yours, or draw the whole thing by hand.</p>' + ul(
-            'One blue dot sits in the middle of each stretch. Drag it to send that stretch another way',
+            'Bend one stretch at a time: press Bend beside it in the list, or drag its blue dot on the map',
             'Draw my own lets you shape the line point by point, on or off the road',
             'Reorder stops, reverse the route, and pick a color for the line',
             'Double-click a bend to remove it'),

@@ -30,6 +30,7 @@ const REASONS = {
   error: 'Directions could not be worked out for part of this route. Showing a straight line for that part.',
 };
 const TURN_ICONS = { left: 'corner-up-left', right: 'corner-up-right', 'slight-left': 'corner-up-left', 'slight-right': 'corner-up-right', 'ramp-left': 'corner-up-left', 'ramp-right': 'corner-up-right', start: 'navigation-2', finish: 'flag', stop: 'circle-dot', straight: 'arrow-up' };
+const EXPORT_TIP = 'Export this route: turn-by-turn directions as a PDF, a GPX file for GPS units, or a picture of the map';
 const clock = (secondsFromNow) => new Date(Date.now() + secondsFromNow * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 // route: existing saved route, or null for a new one. seed: stops to start with.
@@ -37,8 +38,9 @@ const clock = (secondsFromNow) => new Date(Date.now() + secondsFromNow * 1000).t
 export async function openRoutePlanner(route, seed = [], { finishPinned = false, draft = null } = {}) {
   const canRoute = await api('routes:ready');
   let r = draft ? { ...draft, stops: draft.stops.map((s) => ({ ...s })) } : route
-    ? { ...route, style: route.style || 'draw', stops: route.stops.map((s) => ({ ...s })) }
-    : { id: null, name: '', color: 'blue', mode: 'drive', style: canRoute ? 'fast' : 'draw', stops: seed.map((s) => ({ ...s })), path: null };
+    ? { ...route, style: route.style || 'draw', stops: route.stops.map((s) => ({ ...s })), noStart: false, noFinish: false }
+    // a new route may begin with only a start, only a finish (finishPinned), both, or nothing
+    : { id: null, name: '', color: 'blue', mode: 'drive', style: canRoute ? 'fast' : 'draw', stops: seed.map((s) => ({ ...s })), path: null, noStart: seed.length === 0 || (seed.length === 1 && finishPinned), noFinish: seed.length === 0 || (seed.length === 1 && !finishPinned) };
   let dirty = draft ? true : !route && seed.length > 0;
   let result = null; // the answer for the chosen course
   let notice = null; // why part of the route is a straight line
@@ -63,34 +65,22 @@ export async function openRoutePlanner(route, seed = [], { finishPinned = false,
   } }, icon('trash-2'));
 
   const editor = app.view.startEditor({
-    points: r.stops, lettered: true, color: r.color, routeId: r.id, finishPinned, handles: true,
-    onChange: (pts) => { r.stops = pts.map((p) => ({ ...p })); dirty = true; moved = true; plan(); draw(); },
+    points: r.stops, lettered: true, color: r.color, routeId: r.id, noStart: r.noStart, noFinish: r.noFinish, handles: true,
+    onChange: (pts) => { r.stops = pts.map((p) => ({ ...p })); r.noStart = editor.noStart; r.noFinish = editor.noFinish; dirty = true; moved = true; plan(); draw(); },
     onState: () => draw(),
   });
   editor.onPickAlt = (key) => setStyle(key);
+  // the dot under the mouse on the map points at its stretch in the list
+  editor.onHot = (range) => { for (const li of list.querySelectorAll('li.leg')) li.classList.toggle('hot', !!range && Number(li.dataset.from) === range[0]); };
   if (route && route.path && route.style !== 'draw') editor.setLine(route.path, null);
 
-  // where: 'start' | 'finish' | 'stop' | undefined (fills start, then finish, then adds stops)
-  // A stop can be added before the route has both ends ("Add a stop here" from the right-click menu, in any order).
-  // Such a stop sits at an end of the list for now and is marked `open`: a start or finish chosen later goes
-  // beyond it and does not replace it.
+  // where: 'start' | 'finish' | 'stop' | undefined (a place picked from search: fills the start, then the finish, then adds stops)
+  // Each of the three only ever makes its own kind of point. A stop is numbered and goes after the other stops and
+  // before the finish, whether or not the route has a start or a finish yet. It is never shown as the finish.
   const addPoint = (p, where) => {
-    const pts = editor.points; const n = pts.length; const point = { lat: p.lat, lon: p.lon, name: p.name, placeId: p.placeId, via: false };
-    const first = pts[0]; const last = pts[n - 1];
-    if (editor.adding === 'stop' || editor.adding === 'draw') editor.adding = false;
-    if (where === 'start') {
-      if (n === 0 || first.open || (n === 1 && editor.finishPinned)) editor.add(point, 0); else editor.replace(0, point);
-    } else if (where === 'finish') {
-      if (n === 0 || last.open || (n === 1 && !editor.finishPinned)) editor.add(point); else editor.replace(n - 1, point);
-    } else if (where === 'stop') {
-      if (n === 0) editor.add({ ...point, open: true });
-      else if (n === 1) { if (editor.finishPinned && !first.open) editor.add({ ...point, open: true }, 0); else editor.add({ ...point, open: true }); }
-      else if (last.open) editor.add({ ...point, open: true });
-      else editor.add(point, n - 1);
-    } else if (n < 2) { if (!editor.adding) editor.adding = 'ends'; editor.click(point); }
-    else editor.add(point, n - 1);
-    // only a point at an end of the list can still be an open stop
-    editor.points.forEach((q, i) => { if (q.open && i > 0 && i < editor.points.length - 1) delete q.open; });
+    const point = { lat: p.lat, lon: p.lon, name: p.name, placeId: p.placeId, via: false };
+    const kind = where || (editor.noStart ? 'start' : editor.noFinish ? 'finish' : 'stop');
+    if (kind === 'start') editor.setStart(point); else if (kind === 'finish') editor.setFinish(point); else editor.addStop(point);
     // The map moves only when the new point is not already in view (a typed address far away).
     // A point picked on the map itself is in view, and the map stays where the person left it.
     const map = app.view.map; const at = map.project([point.lon, point.lat]); const pad = app.view.padding(); const box = map.getCanvas().getBoundingClientRect();
@@ -101,7 +91,10 @@ export async function openRoutePlanner(route, seed = [], { finishPinned = false,
 
   const byRoad = () => r.style !== 'draw';
   const realStops = () => r.stops.map((s, i) => ({ s, i })).filter((x) => !x.s.via);
-  function stopName(s, k, count) { return s.name || (k === 0 ? 'Start point' : k === count - 1 && count > 1 ? 'Finish point' : `Stop ${k}`); }
+  // a route can be saved, exported and reversed once it has both a start and a finish
+  const ready = () => !editor.noStart && !editor.noFinish && realStops().length >= 2;
+  // i: where the point is in r.stops
+  function stopName(s, i) { if (s.name) return s.name; const role = editor.role(i); return role === 'start' ? 'Start point' : role === 'finish' ? 'Finish point' : editor.roleName(i); }
 
   // ---- directions ----
   const sig = () => `${r.mode}|${r.stops.map((s) => `${s.lat.toFixed(6)},${s.lon.toFixed(6)}${s.via ? 'v' : ''}`).join(';')}`;
@@ -196,43 +189,59 @@ export async function openRoutePlanner(route, seed = [], { finishPinned = false,
     return row;
   }
 
+  const TYPE_HERE = 'Type a place or address, or click the map';
+  // The line between two rows: how far and how long that stretch is, and the buttons that bend it.
+  function legRow(prev, i) {
+    const u = units(); const s = r.stops[i]; const shaped = i - prev - 1; let text;
+    if (byRoad() && result) {
+      let m = 0; let sec = 0; let straight = false;
+      for (let j = prev; j < i; j++) { const leg = result.legs[j]; if (leg) { m += leg.meters; sec += leg.seconds; straight = straight || leg.straight; } }
+      text = `${formatDistance(m, u)}, ${formatDuration(sec)}${straight ? ' (straight line)' : ''}`;
+    } else if (byRoad() && working) text = 'Finding the way';
+    else { const m = pathLength(r.stops.slice(prev, i + 1)); text = shaped ? formatDistance(m, u) : `${formatDistance(m, u)}, bearing ${formatBearing(bearing(r.stops[prev], s))}`; }
+    const stretch = `${editor.roleName(prev)} to ${editor.roleName(i)}`;
+    const bending = editor.adding === 'bend' && editor.bendLeg && editor.bendLeg[0] === prev;
+    let tools = null;
+    if (!byRoad()) tools = shaped > 0 ? h('button', { class: 'link', title: 'Remove the shaping points on this stretch', onClick: () => editor.clearShaping(prev, i) }, 'Put back') : null;
+    else if (bending) tools = [h('span', { class: 'leg-note' }, 'Now click the road it should pass'), h('button', { class: 'link', title: 'Leave this stretch as it is', onClick: () => editor.setAdding(false) }, 'Cancel')];
+    else if (result && !working && (!editor.adding || editor.adding === 'ends')) tools = [
+      h('button', { class: 'link bend', title: `Send the stretch from ${stretch} another way. Press this, then click the road it should pass. You can also drag its blue dot on the map.`, onClick: () => editor.startBend(prev, i) }, icon('move'), shaped > 0 ? 'Bend again' : 'Bend'),
+      shaped > 0 ? h('button', { class: 'link', title: `Remove the bend. ${stretch} goes back to the usual way.`, onClick: () => editor.clearShaping(prev, i) }, 'Put back') : null];
+    const li = h('li', { class: 'leg' + (bending ? ' bending' : ''), 'data-from': String(prev) }, h('span', { class: 'leg-text' }, text + (byRoad() && shaped > 0 ? ', bent' : '')), tools);
+    if (byRoad()) { li.addEventListener('mouseenter', () => editor.setHot([prev, i])); li.addEventListener('mouseleave', () => editor.setHot(null)); }
+    return li;
+  }
+
+  // Rows, top to bottom: the start (filled or waiting), the stops 1, 2, 3, a stop being added, the finish (filled or waiting).
   function drawList() {
-    const u = units(); const stops = realStops(); const count = stops.length;
+    const stops = realStops(); const count = stops.length;
+    editor.setHot(null);
     list.replaceChildren();
-    if (count < 2) {
-      // one row each for the start and the finish, filled or waiting to be typed
-      const first = count === 1 && !editor.finishPinned ? stops[0].s : null; const last = count === 1 && editor.finishPinned ? stops[0].s : null;
-      list.append(
-        stopRow({ letter: 'S', cls: ' start', role: 'Start', value: first ? stopName(first, 0, 2) : '', placeholder: 'Type a place or address, or click the map', coords: first ? formatCoord(first.lat, first.lon, coordFormat()) : null, onPick: (p) => addPoint(p, 'start'), tools: first ? h('button', { class: 'icon-btn sm', title: 'Clear the start', onClick: () => editor.remove(0) }, icon('x')) : null }),
-        stopRow({ letter: 'F', cls: ' finish', role: 'Finish', value: last ? stopName(last, 1, 2) : '', placeholder: 'Type a place or address, or click the map', coords: last ? formatCoord(last.lat, last.lon, coordFormat()) : null, onPick: (p) => addPoint(p, 'finish'), tools: last ? h('button', { class: 'icon-btn sm', title: 'Clear the finish', onClick: () => editor.remove(0) }, icon('x')) : null }));
-      return;
-    }
+    const waiting = (role, extra) => stopRow({ letter: role === 'Start' ? 'S' : 'F', cls: role === 'Start' ? ' start' : ' finish', role, value: '', placeholder: TYPE_HERE, coords: extra || null, onPick: (p) => addPoint(p, role === 'Start' ? 'start' : 'finish') });
+    const newStop = () => stopRow({ letter: '+', cls: '', role: 'New stop', value: '', placeholder: TYPE_HERE, onPick: (p) => addPoint(p, 'stop'), tools: h('button', { class: 'icon-btn sm', title: 'Cancel', onClick: () => editor.setAdding(false) }, icon('x')) });
+    if (editor.noStart) list.append(waiting('Start'));
     stops.forEach(({ s, i }, k) => {
-      if (k > 0) {
-        const prev = stops[k - 1].i; let text; const shaped = i - prev - 1;
-        if (byRoad() && result) {
-          let m = 0; let sec = 0; let straight = false;
-          for (let j = prev; j < i; j++) { const leg = result.legs[j]; if (leg) { m += leg.meters; sec += leg.seconds; straight = straight || leg.straight; } }
-          text = `${formatDistance(m, u)}, ${formatDuration(sec)}${straight ? ' (straight line)' : ''}`;
-        } else if (byRoad() && working) text = 'Finding the way';
-        else { const m = pathLength(r.stops.slice(prev, i + 1)); text = shaped ? formatDistance(m, u) : `${formatDistance(m, u)}, bearing ${formatBearing(bearing(r.stops[prev], s))}`; }
-        list.append(h('li', { class: 'leg' }, text, shaped > 0 ? h('button', { class: 'link', title: 'Remove the shaping points on this stretch', onClick: () => editor.clearShaping(prev, i) }, 'shaped, reset') : null));
-        // a stop being added shows as an empty row just before the finish
-        if (k === count - 1 && editor.adding === 'stop') {
-          list.append(stopRow({ letter: '+', cls: '', role: 'New stop', value: '', placeholder: 'Type a place or address, or click the map', onPick: (p) => addPoint(p, 'stop'), tools: h('button', { class: 'icon-btn sm', title: 'Cancel', onClick: () => editor.setAdding(false) }, icon('x')) }), h('li', { class: 'leg' }, ''));
-        }
-      }
-      const role = k === 0 ? 'Start' : k === count - 1 ? 'Finish' : `Stop ${k}`;
+      const role = editor.role(i); const title = editor.roleName(i);
+      if (k > 0) list.append(legRow(stops[k - 1].i, i));
+      // a stop being added shows as an empty row where it will go: after the other stops, just before the finish
+      if (role === 'finish' && editor.adding === 'stop') list.append(newStop(), h('li', { class: 'leg' }, ''));
       list.append(stopRow({
-        letter: role === 'Start' ? 'S' : role === 'Finish' ? 'F' : String(k), cls: role === 'Start' ? ' start' : role === 'Finish' ? ' finish' : '', role,
-        value: stopName(s, k, count), placeholder: 'Type a place or address', coords: formatCoord(s.lat, s.lon, coordFormat()),
+        letter: role === 'start' ? 'S' : role === 'finish' ? 'F' : title.replace('Stop ', ''), cls: role === 'start' ? ' start' : role === 'finish' ? ' finish' : '', role: title,
+        value: stopName(s, i), placeholder: 'Type a place or address', coords: formatCoord(s.lat, s.lon, coordFormat()),
         onPick: (p) => editor.replace(i, { lat: p.lat, lon: p.lon, name: p.name, placeId: p.placeId, via: false }),
         tools: [
           h('button', { class: 'icon-btn sm', title: 'Move up', disabled: k === 0, onClick: () => editor.move(i, stops[k - 1].i) }, icon('arrow-up')),
           h('button', { class: 'icon-btn sm', title: 'Move down', disabled: k === count - 1, onClick: () => editor.move(i, stops[k + 1].i) }, icon('arrow-down')),
-          h('button', { class: 'icon-btn sm', title: 'Remove this stop', onClick: () => editor.remove(i) }, icon('x'))],
+          h('button', { class: 'icon-btn sm', title: role === 'start' ? 'Clear the start' : role === 'finish' ? 'Clear the finish' : 'Remove this stop', onClick: () => editor.remove(i) }, icon('x'))],
       }));
     });
+    if (editor.noFinish) {
+      if (editor.adding === 'stop') list.append(newStop());
+      // with stops in and no finish yet, one press makes the last stop the finish
+      const last = count ? stops[count - 1] : null;
+      const endHere = last && count > 1 && editor.role(last.i) === 'stop' ? h('button', { class: 'link', id: 'end-at-last', title: `Make ${editor.roleName(last.i)} the finish of this route`, onClick: () => editor.endAtLastStop() }, `Or end the route at ${editor.roleName(last.i)}`) : null;
+      list.append(waiting('Finish', endHere));
+    }
   }
 
   function draw() {
@@ -254,32 +263,36 @@ export async function openRoutePlanner(route, seed = [], { finishPinned = false,
       if (inBox) { const again = [...list.querySelectorAll('.stop-input')].find((x) => x.getAttribute('aria-label') === el.getAttribute('aria-label')); if (again) again.focus(); }
     }
     // what to do next
-    let message; let quiet = false;
+    let message; let quiet = false; const all = realStops(); const lastStop = all.length ? editor.roleName(all[all.length - 1].i) : '';
     if (editor.adding === 'stop') message = 'Type the stop in the new row, or click the map where it goes. Press Esc to cancel.';
+    else if (editor.adding === 'bend' && editor.bendLeg) message = `Bending ${editor.roleName(editor.bendLeg[0])} to ${editor.roleName(editor.bendLeg[1])}. Click the road this stretch should pass, or drag its blue dot. Press Esc to cancel.`;
     else if (editor.adding === 'draw') message = 'Click along the way you want to go. Each click bends the line. Double-click, press Esc or press Done when you are finished.';
     else if (count === 0) message = 'Type your start and finish, or click them on the map. You can also click one of your pins.';
-    else if (count === 1) message = editor.finishPinned ? 'Finish is set. Now type or click where you start.' : 'Start is set. Now type or click your finish.';
+    else if (editor.noStart && editor.noFinish) message = 'Your stops are in. Now type or click your start, then your finish.';
+    else if (editor.noStart) message = 'Now type or click where you start.';
+    else if (editor.noFinish) message = count === 1 ? 'Start is set. Now type or click your finish.' : `Now type or click your finish. Until then the route is drawn as far as ${lastStop}.`;
     else if (notice) message = notice;
-    else { quiet = true; message = byRoad() ? 'Other ways to go are drawn faintly with their times: click one to take it. Drag the small dot on the line to send the route another way.' : 'Drag the small dots to shape your line, or press Draw path and click it out point by point.'; }
+    else { quiet = true; message = byRoad() ? 'Other ways to go are drawn faintly with their times: click one to take it. The blue dots with arrows are not stops. Drag one, or press Bend in the list, to send that stretch another way.' : 'Drag the small dots to shape your line, or press Draw path and click it out point by point.'; }
     hint.replaceChildren(h('div', { class: 'hint' + (quiet ? ' quiet' : '') }, icon(notice && count > 1 && !editor.adding ? 'triangle-alert' : 'info'), h('span', null, message)));
-    actions.replaceChildren(...(count < 2 ? [] : [
+    const placing = ['stop', 'draw', 'bend'].includes(editor.adding);
+    actions.replaceChildren(...(count < 1 ? [] : [
       // While a stop is being added the button stays put and shows it is on, so a double-click cannot cancel it.
       // Cancel with the X on the new row, or Esc.
       editor.adding === 'draw'
         ? h('button', { class: 'btn primary', onClick: () => editor.finishDrawing() }, icon('check'), 'Done drawing')
         : editor.adding === 'stop'
           ? h('button', { class: 'btn primary', disabled: true }, icon('plus'), 'Now click the map')
-          : h('button', { class: 'btn', title: 'Add a stop between the start and the finish', onClick: () => { editor.setAdding('stop'); setTimeout(() => { const box = list.querySelector('.stop-input[aria-label="New stop"]'); if (box) box.focus(); }, 30); } }, icon('plus'), 'Add stop'),
-      !byRoad() && !editor.adding ? h('button', { class: 'btn', title: 'Click out the line point by point', onClick: () => editor.setAdding('draw') }, icon('pencil'), 'Draw path') : null,
-      !editor.adding ? h('button', { class: 'btn', title: 'Swap the start and the finish', onClick: () => editor.reverse() }, icon('undo-2'), 'Reverse') : null,
+          : h('button', { class: 'btn', title: 'Add a stop. It goes after your other stops and before the finish.', disabled: editor.adding === 'bend', onClick: () => { editor.setAdding('stop'); setTimeout(() => { const box = list.querySelector('.stop-input[aria-label="New stop"]'); if (box) box.focus(); }, 30); } }, icon('plus'), 'Add stop'),
+      !byRoad() && !placing && ready() ? h('button', { class: 'btn', title: 'Click out the line point by point', onClick: () => editor.setAdding('draw') }, icon('pencil'), 'Draw path') : null,
+      !placing && count > 1 ? h('button', { class: 'btn', title: 'Turn the route around: it runs from the finish back to the start', onClick: () => editor.reverse() }, icon('undo-2'), 'Reverse') : null,
     ].filter(Boolean)));
     // totals
     const t = totalsNow(); r.distance_m = t.meters; r.duration_s = t.seconds;
-    const between = count - 2;
+    const between = all.filter((x) => editor.role(x.i) === 'stop').length; const whole = ready();
     totals.replaceChildren(...(count > 1 ? [h('div', { class: 'totals' },
       h('span', { class: 'big' }, working ? 'Finding the way' : formatDuration(t.seconds)),
-      working ? null : h('span', { class: 'rest' }, `${formatDistance(t.meters, u)}${byRoad() && result ? `, ${COURSE_LABEL[r.style].toLowerCase()}` : ` at ${u === 'km' ? Math.round(MODES[r.mode].mph * 1.609) + ' km/h' : MODES[r.mode].mph + ' mph'}, straight lines`}${between > 0 ? `, ${between} ${between === 1 ? 'stop' : 'stops'}` : ''}`,
-        byRoad() && result ? h('span', { class: 'eta' }, `Leave now, arrive about ${clock(t.seconds)}`) : null))] : []));
+      working ? null : h('span', { class: 'rest' }, `${formatDistance(t.meters, u)}${whole ? '' : ' so far'}${byRoad() && result ? `, ${COURSE_LABEL[r.style].toLowerCase()}` : ` at ${u === 'km' ? Math.round(MODES[r.mode].mph * 1.609) + ' km/h' : MODES[r.mode].mph + ' mph'}, straight lines`}${between > 0 ? `, ${between} ${between === 1 ? 'stop' : 'stops'}` : ''}`,
+        byRoad() && result && whole ? h('span', { class: 'eta' }, `Leave now, arrive about ${clock(t.seconds)}`) : null))] : []));
     // turn-by-turn
     const steps = byRoad() && result ? result.steps : [];
     stepsBox.replaceChildren(...(steps.length ? [
@@ -288,8 +301,9 @@ export async function openRoutePlanner(route, seed = [], { finishPinned = false,
     ].filter(Boolean) : []));
     modeSeg.replaceChildren(...Object.entries(MODES).map(([key, m]) => h('button', { 'aria-pressed': String(r.mode === key), title: m.label, onClick: () => { r.mode = key; if (key !== 'drive' && r.style !== 'draw' && r.style !== 'fast') r.style = 'fast'; dirty = true; plan(); draw(); } }, icon(m.icon), m.label)));
     swatches.replaceChildren(...Object.entries(COLORS).map(([key, hex]) => h('button', { class: 'swatch', title: key, 'aria-pressed': String(r.color === key), style: { background: hex, color: hex }, onClick: () => { r.color = key; dirty = true; editor.setColor(key); draw(); } }, r.color === key ? h('span', { style: { color: '#fff', display: 'grid' } }, icon('check')) : null)));
-    saveBtn.disabled = count < 2 || working;
-    const exportBtn = document.getElementById('btn-export'); if (exportBtn) exportBtn.disabled = count < 2 || working;
+    // saving and exporting wait for a start and a finish
+    saveBtn.disabled = !whole || working; saveBtn.title = whole ? '' : 'Set a start and a finish to save this route';
+    const exportBtn = document.getElementById('btn-export'); if (exportBtn) { exportBtn.disabled = !whole || working; exportBtn.title = whole ? EXPORT_TIP : 'Set a start and a finish to export this route'; }
   }
 
   function setStyle(key) {
@@ -308,10 +322,11 @@ export async function openRoutePlanner(route, seed = [], { finishPinned = false,
   }
 
   async function save() {
-    const stops = realStops(); if (stops.length < 2) return;
-    if (!r.name.trim()) { r.name = `${stopName(stops[0].s, 0, stops.length)} to ${stopName(stops[stops.length - 1].s, stops.length - 1, stops.length)}`; nameInput.value = r.name; }
+    const stops = realStops(); if (!ready()) return;
+    if (!r.name.trim()) { r.name = `${stopName(stops[0].s, stops[0].i)} to ${stopName(stops[stops.length - 1].s, stops[stops.length - 1].i)}`; nameInput.value = r.name; }
     const t = totalsNow();
-    const saved = await api('routes:save', { ...r, stops: r.stops.map(({ open, ...s }) => s), name: r.name.trim(), distance_m: t.meters, duration_s: t.seconds, path: byRoad() && result ? result.line : null });
+    const { noStart, noFinish, ...plain } = r;
+    const saved = await api('routes:save', { ...plain, name: r.name.trim(), distance_m: t.meters, duration_s: t.seconds, path: byRoad() && result ? result.line : null });
     r.id = saved.id; editor.routeId = saved.id; dirty = false; deleteBtn.hidden = false;
     await reloadData();
     toast('Route saved on this computer');
@@ -320,12 +335,12 @@ export async function openRoutePlanner(route, seed = [], { finishPinned = false,
   // The directions as a PDF: the stops, then every step with its street, distance and coordinates.
   function directionsHtml() {
     const u = units(); const stops = realStops(); const t = totalsNow(); const road = byRoad() && result;
-    const name = r.name.trim() || `${stopName(stops[0].s, 0, stops.length)} to ${stopName(stops[stops.length - 1].s, stops.length - 1, stops.length)}`;
+    const name = r.name.trim() || `${stopName(stops[0].s, stops[0].i)} to ${stopName(stops[stops.length - 1].s, stops[stops.length - 1].i)}`;
     const ll = (lat, lon) => `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
-    const stopRows = stops.map(({ s }, k) => `<tr><td class="n">${k === 0 ? 'Start' : k === stops.length - 1 ? 'Finish' : 'Stop ' + k}</td><td>${esc(stopName(s, k, stops.length))}</td><td class="c">${ll(s.lat, s.lon)}</td></tr>`).join('');
+    const stopRows = stops.map(({ s, i }, k) => `<tr><td class="n">${k === 0 ? 'Start' : k === stops.length - 1 ? 'Finish' : 'Stop ' + k}</td><td>${esc(stopName(s, i))}</td><td class="c">${ll(s.lat, s.lon)}</td></tr>`).join('');
     let body;
     if (road) body = `<h2>Step by step</h2><table class="steps"><thead><tr><th>#</th><th>What to do</th><th>For</th><th>At (latitude, longitude)</th></tr></thead><tbody>${result.steps.map((s, i) => `<tr><td class="n">${i + 1}</td><td>${esc(s.text)}</td><td class="d">${s.meters > 0 ? esc(formatDistance(s.meters, u)) : ''}</td><td class="c">${ll(s.at[1], s.at[0])}</td></tr>`).join('')}</tbody></table>`;
-    else body = `<h2>Leg by leg</h2><table class="steps"><thead><tr><th>#</th><th>From and to</th><th>Distance</th><th>Compass bearing</th></tr></thead><tbody>${stops.slice(1).map(({ s, i }, k) => { const prev = stops[k]; return `<tr><td class="n">${k + 1}</td><td>${esc(stopName(prev.s, k, stops.length))} to ${esc(stopName(s, k + 1, stops.length))}</td><td class="d">${esc(formatDistance(pathLength(r.stops.slice(prev.i, i + 1)), u))}</td><td class="c">${esc(formatBearing(bearing(prev.s, s)))}</td></tr>`; }).join('')}</tbody></table>`;
+    else body = `<h2>Leg by leg</h2><table class="steps"><thead><tr><th>#</th><th>From and to</th><th>Distance</th><th>Compass bearing</th></tr></thead><tbody>${stops.slice(1).map(({ s, i }, k) => { const prev = stops[k]; return `<tr><td class="n">${k + 1}</td><td>${esc(stopName(prev.s, prev.i))} to ${esc(stopName(s, i))}</td><td class="d">${esc(formatDistance(pathLength(r.stops.slice(prev.i, i + 1)), u))}</td><td class="c">${esc(formatBearing(bearing(prev.s, s)))}</td></tr>`; }).join('')}</tbody></table>`;
     const how = `${MODES[r.mode].label}${road ? ', ' + COURSE_LABEL[r.style].toLowerCase() : ', drawn by hand (straight lines)'}`;
     return docHtml({
       title: name,
@@ -358,8 +373,8 @@ export async function openRoutePlanner(route, seed = [], { finishPinned = false,
     setTimeout(() => document.addEventListener('mousedown', away, true), 0);
   }
   async function exportPdf() {
-    const stops = realStops(); if (stops.length < 2) return;
-    const base = (r.name || `${stopName(stops[0].s, 0, stops.length)} to ${stopName(stops[stops.length - 1].s, stops.length - 1, stops.length)}`).replace(/[^\w -]+/g, '').trim() || 'Directions';
+    const stops = realStops(); if (!ready()) return;
+    const base = (r.name || `${stopName(stops[0].s, stops[0].i)} to ${stopName(stops[stops.length - 1].s, stops[stops.length - 1].i)}`).replace(/[^\w -]+/g, '').trim() || 'Directions';
     try { const saved = await api('file:savePdf', { title: 'Save directions as a PDF', defaultName: `${base} directions.pdf`, html: directionsHtml() }); if (saved) toast('Directions saved as a PDF'); } catch (e) { toast('Could not save the PDF: ' + String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), 6000); }
   }
 
@@ -372,7 +387,7 @@ export async function openRoutePlanner(route, seed = [], { finishPinned = false,
       h('div', { class: 'field' }, h('span', null, 'Course'), courseBox),
       h('div', { class: 'field' }, h('span', null, 'Line color'), swatches),
       h('div', { class: 'btn-row' }, saveBtn,
-        h('button', { class: 'btn', id: 'btn-export', title: 'Export this route: turn-by-turn directions as a PDF, a GPX file for GPS units, or a picture of the map', onClick: exportMenu }, icon('file-down'), 'Export'),
+        h('button', { class: 'btn', id: 'btn-export', title: EXPORT_TIP, onClick: exportMenu }, icon('file-down'), 'Export'),
         deleteBtn)),
   ], {
     onClose: () => {
@@ -384,7 +399,7 @@ export async function openRoutePlanner(route, seed = [], { finishPinned = false,
       document.querySelector('#btn-route').classList.remove('on');
       app.view.stopEditor();
       // an unsaved route is not lost the moment its panel closes: one press brings it back exactly as it was
-      if (dirty && r.stops.length > 1) { const kept = { ...r, stops: r.stops.map(({ open, ...s }) => s) }; toast('Route closed without saving', 15000, { label: 'Reopen', onClick: () => openRoutePlanner(kept.id ? kept : null, [], { draft: kept }) }); }
+      if (dirty && r.stops.length > 1) { const kept = { ...r, stops: r.stops.map((s) => ({ ...s })) }; toast('Route closed without saving', 15000, { label: 'Reopen', onClick: () => openRoutePlanner(kept.id ? kept : null, [], { draft: kept }) }); }
     },
   });
   if (r.stops.length > 1) { app.view.fitPoints(r.stops); if (byRoad()) plan(); }

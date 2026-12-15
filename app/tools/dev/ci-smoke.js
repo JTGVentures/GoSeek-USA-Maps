@@ -53,8 +53,15 @@ module.exports = async (t) => {
     const rowLons = async () => (await stopRows()).split(' | ').map((r) => { const m = /^(Start|Finish|Stop \d+).*?(-\d+\.\d+)\s*$/.exec(r); return m ? `${m[1]}:${Math.round(+m[2])}` : r; }).join(' ');
     await pickMenu(-106, 41, 'Make this the start');
     await pickMenu(-103, 37, 'Add a stop here');
-    check('right-click "Add a stop here" works with only a start set', (await rowLons()) === 'Start:-106 Finish:-103', await stopRows());
+    // a stop is always a numbered stop: with no finish yet it is Stop 1, and the Finish row stays empty
+    check('right-click "Add a stop here" with only a start set adds Stop 1, not a finish', /^Start:-106 Stop 1:-103 Finish/.test(await rowLons()) && !/Finish:-/.test(await rowLons()), await stopRows());
     await pickMenu(-93, 41, 'Add a stop here');
+    check('a second one is Stop 2, Stop 1 stays where it was, and the Finish is still empty', /^Start:-106 Stop 1:-103 Stop 2:-93 Finish/.test(await rowLons()) && !/Finish:-/.test(await rowLons()), await stopRows());
+    check('the map shows S, 1 and 2, and no F', (await t.js(`[...document.querySelectorAll('.maplibregl-marker.vertex.lettered')].map((e) => e.textContent.trim()).join('')`)) === 'S12');
+    // a right-click that lands on one of the route's dots still opens the menu
+    await t.mapClick(-104.5, 39, 'right'); await t.sleep(400);
+    check('a right-click on a dot of the route opens the menu', await t.js(`!document.querySelector('#context-menu').hidden && /Add a stop here/.test(document.querySelector('#context-menu').textContent)`), await t.js(`(document.elementFromPoint(...(() => { const p = window.__map.project([-104.5, 39]); const r = document.getElementById('map').getBoundingClientRect(); return [p.x + r.left, p.y + r.top]; })()) || {}).className`));
+    await t.js(`document.querySelector('#context-menu').hidden = true; 1`);
     await pickMenu(-90, 37, 'Make this the finish');
     check('start, two stops and a finish from the right-click menu, in order', (await rowLons()) === 'Start:-106 Stop 1:-103 Stop 2:-93 Finish:-90', await stopRows());
     await pickMenu(-100, 35.5, 'Add a stop here');

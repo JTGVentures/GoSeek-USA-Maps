@@ -104,8 +104,12 @@ export class MapView {
     // A right-click somewhere else always opens the menu, however quickly it follows.
     let lastContext = { at: 0, x: 0, y: 0 };
     const context = (lngLat, x, y) => { if (Date.now() - lastContext.at < 700 && Math.hypot(x - lastContext.x, y - lastContext.y) < 14) return; lastContext = { at: Date.now(), x, y }; this.emit('context', { lat: lngLat.lat, lon: lngLat.lng, x, y }); };
-    // a right-click ends "add a stop" and drawing, but not the wait for a start and a finish
-    this.map.on('contextmenu', (e) => { e.preventDefault(); if (this.editor && this.editor.lettered && (this.editor.adding === 'stop' || this.editor.adding === 'draw')) this.editor.setAdding(false); context(e.lngLat, e.originalEvent.clientX, e.originalEvent.clientY); });
+    // a right-click ends "add a stop", drawing and bending, but not the wait for a start and a finish
+    const rightClick = (lngLat, x, y) => { if (this.editor && this.editor.lettered && (this.editor.adding === 'stop' || this.editor.adding === 'draw' || this.editor.adding === 'bend')) this.editor.setAdding(false); context(lngLat, x, y); };
+    this.map.on('contextmenu', (e) => { e.preventDefault(); rightClick(e.lngLat, e.originalEvent.clientX, e.originalEvent.clientY); });
+    // The dots, stops and time labels of a route sit on top of the map, and the map does not report a right-click that
+    // lands on one of them. They call this, so a right-click opens the menu wherever it lands.
+    this.contextAt = (x, y) => { const box = this.map.getCanvas().getBoundingClientRect(); rightClick(this.map.unproject([x - box.left, y - box.top]), x, y); };
     // Double-click ends point-by-point drawing
     this.map.on('dblclick', (e) => { if (this.editor && this.editor.adding === 'draw') { e.preventDefault(); this.editor.finishDrawing(); } });
     // Touchscreens: press and hold with one finger opens the same menu as a right-click
@@ -146,8 +150,9 @@ export class MapView {
       { id: 'route-stops', type: 'circle', source: 'route-stops', minzoom: 6, paint: { 'circle-radius': 4.5, 'circle-color': '#ffffff', 'circle-stroke-color': ['get', 'hex'], 'circle-stroke-width': 2.5 } },
       { id: 'draft-alt-casing', type: 'line', source: 'draft', filter: ['==', ['get', 'alt'], true], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': this.theme === 'dark' ? '#0d1117' : '#ffffff', 'line-width': 7, 'line-opacity': 0.7 } },
       { id: 'draft-alt', type: 'line', source: 'draft', filter: ['==', ['get', 'alt'], true], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': this.theme === 'dark' ? '#7f93b8' : '#8a9cc0', 'line-width': 4 } },
-      { id: 'draft-casing', type: 'line', source: 'draft', filter: ['!=', ['get', 'alt'], true], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': this.theme === 'dark' ? '#0d1117' : '#ffffff', 'line-width': 8, 'line-opacity': 0.9 } },
-      { id: 'draft-line', type: 'line', source: 'draft', filter: ['!=', ['get', 'alt'], true], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['coalesce', ['get', 'hex'], COLORS.blue], 'line-width': 4.5, 'line-dasharray': ['case', ['==', ['get', 'dashed'], true], ['literal', [1.2, 1.6]], ['literal', [1, 0]]] } },
+      { id: 'draft-hot', type: 'line', source: 'draft', filter: ['==', ['get', 'hot'], true], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': this.theme === 'dark' ? '#ffffff' : '#0d1117', 'line-width': 17, 'line-opacity': this.theme === 'dark' ? 0.34 : 0.22 } },
+      { id: 'draft-casing', type: 'line', source: 'draft', filter: ['all', ['!=', ['get', 'alt'], true], ['!=', ['get', 'hot'], true]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': this.theme === 'dark' ? '#0d1117' : '#ffffff', 'line-width': 8, 'line-opacity': 0.9 } },
+      { id: 'draft-line', type: 'line', source: 'draft', filter: ['all', ['!=', ['get', 'alt'], true], ['!=', ['get', 'hot'], true]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['coalesce', ['get', 'hex'], COLORS.blue], 'line-width': 4.5, 'line-dasharray': ['case', ['==', ['get', 'dashed'], true], ['literal', [1.2, 1.6]], ['literal', [1, 0]]] } },
       { id: 'me-area', type: 'fill', source: 'me', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#3b82f6', 'fill-opacity': 0.14 } },
       { id: 'me-edge', type: 'line', source: 'me', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'line-color': '#3b82f6', 'line-opacity': 0.45, 'line-width': 1.2 } },
       { id: 'me-dot', type: 'circle', source: 'me', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 8, 'circle-color': '#2f7bf6', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 } },
@@ -288,28 +293,69 @@ export class MapView {
 //
 // adding: false   plain clicks do nothing; markers and handles can be dragged
 //         'free'  every click adds a point at the end (ruler)
-//         'ends'  the first clicks set the start and the finish, then adding turns itself off
-//         'stop'  the next click adds one stop before the finish, then adding turns itself off
+//         'ends'  a click sets the start if there is none, otherwise the finish; turns itself off once both exist
+//         'stop'  the next click adds one stop after the other stops, then adding turns itself off
 //         'draw'  every click adds a shaping point before the finish, until the user says done
+//         'bend'  the next click sends one stretch (bendLeg) through that spot, then adding turns itself off
+//
+// A route (lettered) has three kinds of point, and a point never changes kind by itself:
+//   the start   the first point, unless noStart says the route has no start yet
+//   the finish  the last point, unless noFinish says the route has no finish yet
+//   stops       every other real point, numbered 1, 2, 3 in order
+// plus bends (via: true), which only shape the stretch between two real points.
 class PathEditor {
-  constructor(view, { points = [], lettered = false, color = 'blue', dashed = false, labels = false, routeId = null, finishPinned = false, handles = false, onChange = () => {}, onState = () => {} }) {
+  constructor(view, { points = [], lettered = false, color = 'blue', dashed = false, labels = false, routeId = null, noStart = false, noFinish = false, handles = false, onChange = () => {}, onState = () => {} }) {
     this.view = view; this.map = view.map;
     this.points = points.map((p) => ({ ...p }));
     this.lettered = lettered; this.color = color; this.dashed = dashed; this.labels = labels; this.routeId = routeId;
-    this.finishPinned = finishPinned; // only a finish is set so far: the next click is the start
+    this.noStart = !!noStart; this.noFinish = !!noFinish;
     this.handles = handles; this.onChange = onChange; this.onState = onState;
-    this.adding = lettered ? (this.points.length < 2 ? 'ends' : false) : 'free';
+    this.bendLeg = null; this.hot = null; this.onHot = null;
+    this.normalize();
+    this.adding = lettered ? (this.noStart || this.noFinish ? 'ends' : false) : 'free';
     this.markers = []; this.labelMarkers = []; this.handleMarkers = []; this.cursor = null;
     this.line = null; this.legRanges = null; this.pending = false; this.dragPreview = null; this.roadMode = false;
     this.alts = []; this.bubbles = []; this.mainLabel = null; this.onPickAlt = null;
     this.syncDoubleClick();
     this.render();
   }
+  // A right-click on something of ours that sits on the map opens the same menu as a right-click on the map beside it.
+  passRightClick(el) { el.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); if (this.view.contextAt) this.view.contextAt(e.clientX, e.clientY); }); }
+  // Keeps the three kinds of point straight after any change.
+  normalize() {
+    if (!this.lettered) return;
+    // a bend with no real point on one side of it shapes nothing
+    while (this.points.length && this.points[0].via) this.points.shift();
+    while (this.points.length && this.points[this.points.length - 1].via) this.points.pop();
+    const n = this.points.length;
+    if (n === 0) { this.noStart = true; this.noFinish = true; }
+    else if (n === 1 && !this.noStart && !this.noFinish) this.noFinish = true; // one point cannot be both ends
+  }
+  // 'start' | 'finish' | 'stop' | 'via' for the point at i
+  role(i) {
+    const p = this.points[i]; if (!p) return null;
+    if (p.via) return 'via';
+    if (!this.noStart && i === 0) return 'start';
+    if (!this.noFinish && i === this.points.length - 1) return 'finish';
+    return 'stop';
+  }
+  // "Start", "Finish" or "Stop 2" for the real point at i
+  roleName(i) {
+    const role = this.role(i); if (role === 'start') return 'Start'; if (role === 'finish') return 'Finish';
+    let no = 0; for (let j = 0; j <= i; j++) if (this.role(j) === 'stop') no++;
+    return 'Stop ' + no;
+  }
+  // where a new stop goes: after the other stops, before the finish
+  stopIndex() { return this.noFinish ? this.points.length : this.points.length - 1; }
+  // the two real points on either side of the point (or handle position) at i: the stretch it belongs to
+  stretchOf(i) { let a = i; while (a > 0 && this.points[a].via) a--; let b = i; while (b < this.points.length - 1 && this.points[b].via) b++; return [a, b]; }
   setAdding(mode) {
+    if (!mode && this.lettered && (this.noStart || this.noFinish)) mode = 'ends'; // a missing end is still waiting for its click
     this.adding = mode;
+    if (mode !== 'bend') this.bendLeg = null;
     this.syncDoubleClick();
     if (!mode) { this.cursor = null; this.map.getCanvas().style.cursor = ''; }
-    this.drawLine(); this.renderHandles(); this.onState();
+    this.drawLine(); this.renderHandles(); this.renderBubbles(); this.onState();
   }
   // While points are being placed, a double-click places a point and must not also zoom the map.
   syncDoubleClick() {
@@ -328,13 +374,17 @@ class PathEditor {
     if (!this.line || this.pending || this.adding || this.quiet) return;
     const place = (line, frac) => line[Math.max(0, Math.min(line.length - 1, Math.round((line.length - 1) * frac)))];
     const taken = [];
+    // the start, the stops and the finish must stay readable: a time label keeps clear of them
+    const stops = this.points.filter((p) => !p.via).map((p) => this.map.project([p.lon, p.lat]));
+    const clear = (p) => Math.min(Infinity, ...taken.map((q) => Math.hypot(q.x - p.x, q.y - p.y) - 90), ...stops.map((q) => Math.max(Math.abs(q.x - p.x) - 86, q.y - p.y - 12, p.y - q.y - 60)));
     const add = (line, text, key) => {
-      // pick a spot along the line that is not on top of another bubble
-      let at = place(line, 0.5);
-      for (const f of [0.5, 0.35, 0.65, 0.25, 0.75, 0.15]) { const c = place(line, f); const p = this.map.project(c); if (taken.every((q) => Math.hypot(q.x - p.x, q.y - p.y) > 90)) { at = c; break; } }
+      // pick a spot along the line that is not on top of another label or a stop; failing that, the least crowded one
+      let at = place(line, 0.5); let best = -Infinity;
+      for (const f of [0.5, 0.35, 0.65, 0.25, 0.75, 0.15, 0.85, 0.42, 0.58, 0.3, 0.7]) { const c = place(line, f); const room = clear(this.map.project(c)); if (room > 0) { at = c; break; } if (room > best) { best = room; at = c; } }
       taken.push(this.map.project(at));
       const el = h('button', { class: 'route-bubble' + (key ? '' : ' chosen'), title: key ? 'Take this way instead' : 'The way shown in the planner' }, text);
       if (key) el.addEventListener('click', (e) => { e.stopPropagation(); if (this.onPickAlt) this.onPickAlt(key); });
+      this.passRightClick(el);
       this.bubbles.push(new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -8] }).setLngLat(at).addTo(this.map));
     };
     if (this.mainLabel && this.alts.length) add(this.line, this.mainLabel, null);
@@ -342,13 +392,31 @@ class PathEditor {
   }
   click(p) {
     if (this.adding === 'free') return this.add(p);
-    if (this.adding === 'ends') {
-      if (this.finishPinned && this.points.length === 1) this.points.unshift(p); else this.points.push(p);
-      if (this.points.length >= 2) { this.adding = false; this.cursor = null; this.map.getCanvas().style.cursor = ''; }
-      return this.changed();
-    }
-    if (this.adding === 'stop') { this.points.splice(Math.max(1, this.points.length - 1), 0, p); this.adding = false; this.cursor = null; this.map.getCanvas().style.cursor = ''; return this.changed(); }
-    if (this.adding === 'draw') { this.points.splice(Math.max(1, this.points.length - 1), 0, { lat: p.lat, lon: p.lon, via: true }); return this.changed(); }
+    if (this.adding === 'ends') return this.noStart ? this.setStart(p) : this.setFinish(p);
+    if (this.adding === 'stop') return this.addStop(p);
+    if (this.adding === 'draw') { if (this.noStart || this.noFinish) return; this.points.splice(this.points.length - 1, 0, { lat: p.lat, lon: p.lon, via: true }); return this.changed(); }
+    if (this.adding === 'bend' && this.bendLeg) return this.bendAt(this.bendLeg[0], this.bendLeg[1], p);
+  }
+  // The three things a person can place. Each one only ever makes its own kind of point.
+  setStart(p) { const q = { ...p, via: false }; if (this.noStart) { this.points.unshift(q); this.noStart = false; } else this.points[0] = q; this.stopPlacing(); this.changed(); }
+  setFinish(p) { const q = { ...p, via: false }; if (this.noFinish) { this.points.push(q); this.noFinish = false; } else this.points[this.points.length - 1] = q; this.stopPlacing(); this.changed(); }
+  addStop(p) { this.points.splice(this.stopIndex(), 0, { ...p, via: false }); this.stopPlacing(); this.changed(); }
+  // The route ends at its last stop: that stop becomes the finish because the person said so.
+  endAtLastStop() { if (!this.noFinish || !this.points.length || this.role(this.points.length - 1) !== 'stop' || this.points.filter((q) => !q.via).length < 2) return; this.noFinish = false; this.changed(); }
+  stopPlacing() { if (this.adding === 'stop' || this.adding === 'draw' || this.adding === 'bend') { this.adding = false; this.bendLeg = null; this.cursor = null; this.map.getCanvas().style.cursor = ''; } }
+  // Bending: one stretch, between the real points at a and b, is sent through a spot.
+  startBend(a, b) { this.bendLeg = [a, b]; this.setAdding('bend'); }
+  bendAt(a, b, p) {
+    this.points = this.points.filter((q, i) => !(q.via && i > a && i < b));
+    this.points.splice(a + 1, 0, { lat: p.lat, lon: p.lon, via: true });
+    this.stopPlacing(); this.hot = null; this.changed();
+  }
+  // Lights up one stretch on the map (from the list, or from the dot under the mouse).
+  setHot(range, tell) {
+    const same = (!range && !this.hot) || (range && this.hot && range[0] === this.hot[0] && range[1] === this.hot[1]);
+    if (same) return;
+    this.hot = range || null; this.drawLine(); this.markHandles();
+    if (tell && this.onHot) this.onHot(this.hot);
   }
   finishDrawing() {
     // the second click of a double-click added a twin of the last shaping point: drop it
@@ -361,18 +429,21 @@ class PathEditor {
   }
   add(p, at) { this.points.splice(at ?? this.points.length, 0, p); this.changed(); }
   replace(i, p) { this.points[i] = p; this.changed(); }
-  remove(i) { this.points.splice(i, 1); this.tidyEnds(); this.changed(); }
-  move(from, to) { if (to < 0 || to >= this.points.length) return; const [p] = this.points.splice(from, 1); this.points.splice(to, 0, p); this.tidyEnds(); this.changed(); }
-  reverse() { this.points.reverse(); this.changed(); }
+  // Taking away the start or the finish leaves that end empty. The stops stay stops.
+  remove(i) { const role = this.role(i); this.points.splice(i, 1); if (role === 'start') this.noStart = true; if (role === 'finish') this.noFinish = true; this.changed(); }
+  move(from, to) { if (to < 0 || to >= this.points.length) return; const [p] = this.points.splice(from, 1); this.points.splice(to, 0, p); this.changed(); }
+  reverse() { this.points.reverse(); const s = this.noStart; this.noStart = this.noFinish; this.noFinish = s; this.changed(); }
   undo() { if (this.points.length) { this.points.pop(); this.changed(); } }
   clear() { this.points = []; this.changed(); }
   clearShaping(from, to) { this.points = this.points.filter((p, i) => !(p.via && i > from && i < to)); this.changed(); }
   setPoints(points) { this.points = points.map((p) => ({ ...p })); this.render(); }
-  // The first and last point are always real stops
-  tidyEnds() { while (this.points.length && this.points[0].via) this.points.shift(); while (this.points.length && this.points[this.points.length - 1].via) this.points.pop(); }
   changed() {
-    if (this.lettered && !this.adding && this.points.length < 2) this.adding = 'ends';
-    if (this.lettered && this.adding === 'ends' && this.points.length >= 2) { this.adding = false; this.cursor = null; this.map.getCanvas().style.cursor = ''; }
+    this.normalize();
+    if (this.lettered) {
+      const missing = this.noStart || this.noFinish;
+      if (missing && !this.adding) this.adding = 'ends';
+      if (!missing && this.adding === 'ends') { this.adding = false; this.cursor = null; this.map.getCanvas().style.cursor = ''; }
+    }
     this.syncDoubleClick();
     this.render(); this.onChange(this.points); this.onState();
   }
@@ -390,30 +461,40 @@ class PathEditor {
     if (c && coords.length) {
       let band = null;
       if (this.adding === 'free') band = [coords[coords.length - 1], c];
-      else if (this.adding === 'ends' && coords.length === 1) band = this.finishPinned ? [c, coords[0]] : [coords[0], c];
+      else if (this.adding === 'ends') band = this.noStart ? [c, coords[0]] : [coords[coords.length - 1], c];
       else if (this.adding === 'draw' && coords.length > 1) band = [coords[coords.length - 2], c, coords[coords.length - 1]];
+      else if (this.adding === 'bend' && this.bendLeg && coords[this.bendLeg[1]]) band = [coords[this.bendLeg[0]], c, coords[this.bendLeg[1]]];
       if (band) features.push({ type: 'Feature', properties: { hex, dashed: true }, geometry: { type: 'LineString', coordinates: band } });
     }
     if (this.dragPreview) features.push({ type: 'Feature', properties: { hex, dashed: true }, geometry: { type: 'LineString', coordinates: this.dragPreview } });
+    // the stretch being bent, or the one under the mouse, glows
+    const lit = this.bendLeg || this.hot;
+    if (lit && coords[lit[0]] && coords[lit[1]]) {
+      const road = this.byRoad() && this.legRanges[lit[0]] && this.legRanges[lit[1] - 1];
+      const part = road ? this.line.slice(this.legRanges[lit[0]][0], this.legRanges[lit[1] - 1][1] + 1) : coords.slice(lit[0], lit[1] + 1);
+      if (part.length > 1) features.push({ type: 'Feature', properties: { hot: true, hex }, geometry: { type: 'LineString', coordinates: part } });
+    }
     src.setData({ type: 'FeatureCollection', features });
   }
 
   render() {
     for (const m of [...this.markers, ...this.labelMarkers]) m.remove();
     this.markers = []; this.labelMarkers = [];
-    let stopNo = 0; const n = this.points.length;
+    let stopNo = 0;
     this.points.forEach((p, i) => {
-      const role = i === 0 ? 'start' : i === n - 1 && n > 1 ? 'finish' : '';
+      const role = this.lettered ? this.role(i) : '';
       let el;
       if (p.via) el = h('div', { class: 'vertex via', title: 'Shaping point. Drag to move it, double-click to remove it.' });
-      else if (this.lettered) { if (!role) stopNo++; el = h('div', { class: 'vertex lettered ' + role, title: `${role === 'start' ? 'Start' : role === 'finish' ? 'Finish' : 'Stop ' + stopNo}. Drag to move.` }, role === 'start' ? 'S' : role === 'finish' ? 'F' : String(stopNo)); }
+      else if (this.lettered) { if (role === 'stop') stopNo++; el = h('div', { class: 'vertex lettered ' + (role === 'stop' ? '' : role), title: `${role === 'start' ? 'Start' : role === 'finish' ? 'Finish' : 'Stop ' + stopNo}. Drag to move.` }, role === 'start' ? 'S' : role === 'finish' ? 'F' : String(stopNo)); }
       else el = h('div', { class: 'vertex', title: 'Drag to move' });
       if (this.lettered && !p.via) el.style.background = colorOf(this.color); else el.style.borderColor = colorOf(this.color);
       const m = new maplibregl.Marker({ element: el, draggable: true, anchor: 'center' }).setLngLat([p.lon, p.lat]).addTo(this.map);
       m.on('drag', () => { const ll = m.getLngLat(); this.points[i] = { ...this.points[i], lat: ll.lat, lon: ll.lng, name: this.points[i].placeId ? undefined : this.points[i].name, placeId: undefined }; if (this.line && !this.pending) { this.pending = true; this.renderHandles(); } this.drawLine(); this.renderLabels(); });
-      m.on('dragend', () => this.changed());
+      m.on('dragend', () => { if (this.adding === 'bend') this.stopPlacing(); this.changed(); }); // dragging a dot while Bend is waiting for a click is the bend
       el.addEventListener('click', (e) => e.stopPropagation());
+      this.passRightClick(el);
       if (p.via) el.addEventListener('dblclick', (e) => { e.stopPropagation(); e.preventDefault(); this.remove(i); });
+      if (p.via && this.lettered) { el.addEventListener('mouseenter', () => this.setHot(this.stretchOf(i), true)); el.addEventListener('mouseleave', () => this.setHot(null, true)); }
       this.markers.push(m);
     });
     this.renderLabels();
@@ -448,7 +529,7 @@ class PathEditor {
     this.points.forEach((p, i) => {
       if (!p.via || !this.markers[i]) return;
       const el = this.markers[i].getElement(); el.classList.toggle('bend', !!this.roadMode);
-      if (this.roadMode) { el.title = 'Drag to send the route another way. Double-click to put it back.'; el.style.background = colorOf(this.color); el.style.borderColor = '#fff'; if (!el.firstChild) el.append(icon('move')); }
+      if (this.roadMode) { const [a, b] = this.stretchOf(i); el.title = `${this.roleName(a)} to ${this.roleName(b)} is bent here. Drag to move the bend. Double-click to put the route back.`; el.style.background = colorOf(this.color); el.style.borderColor = '#fff'; if (!el.firstChild) el.append(icon('move')); }
       if (road) this.markers[i].setLngLat(this.line[this.legRanges[i][0]]);
     });
     // a road route waiting for its new line shows no fresh dots: they would sit beside the road until the line arrives
@@ -462,14 +543,24 @@ class PathEditor {
       const at = road ? PathEditor.middleOf(this.line, this.legRanges[i][0], this.legRanges[i][1]) : [(a.lon + b.lon) / 2, (a.lat + b.lat) / 2];
       const pa = this.map.project([a.lon, a.lat]); const pb = this.map.project([b.lon, b.lat]);
       if (Math.hypot(pa.x - pb.x, pa.y - pb.y) < 46) continue; // too close together to grab
-      const el = h('div', { class: 'vertex handle' + (road ? ' bend' : ''), title: 'Drag to send the route another way' });
+      const el = h('div', { class: 'vertex handle' + (road ? ' bend' : ''), title: this.lettered ? `Not a stop. Drag this dot to send the stretch from ${this.roleName(i)} to ${this.roleName(i + 1)} another way.` : 'Drag to send the route another way' });
+      el.dataset.leg = String(i);
       if (road) { el.style.background = colorOf(this.color); el.style.borderColor = '#fff'; el.append(icon('move')); } else el.style.borderColor = colorOf(this.color);
       const m = new maplibregl.Marker({ element: el, draggable: true, anchor: 'center' }).setLngLat(at).addTo(this.map);
       m.on('drag', () => { const ll = m.getLngLat(); this.dragPreview = [[a.lon, a.lat], [ll.lng, ll.lat], [b.lon, b.lat]]; this.drawLine(); });
-      m.on('dragend', () => { const ll = m.getLngLat(); this.dragPreview = null; this.points.splice(i + 1, 0, { lat: ll.lat, lon: ll.lng, via: true }); this.changed(); });
+      m.on('dragend', () => { const ll = m.getLngLat(); this.dragPreview = null; this.points.splice(i + 1, 0, { lat: ll.lat, lon: ll.lng, via: true }); if (this.adding === 'bend') this.stopPlacing(); this.changed(); });
       el.addEventListener('click', (e) => e.stopPropagation());
+      this.passRightClick(el);
+      if (this.lettered) { el.addEventListener('mouseenter', () => this.setHot([i, i + 1], true)); el.addEventListener('mouseleave', () => this.setHot(null, true)); }
       this.handleMarkers.push(m);
     }
+    this.markHandles();
+  }
+  // The dot of the stretch being bent pulses, and the dot of the stretch under the mouse stands out.
+  markHandles() {
+    const lit = this.bendLeg || this.hot; const pulse = !!this.bendLeg;
+    for (const m of this.handleMarkers) { const el = m.getElement(); const on = !!lit && Number(el.dataset.leg) === lit[0]; el.classList.toggle('lit', on); el.classList.toggle('pulse', on && pulse); }
+    this.points.forEach((p, i) => { if (!p.via || !this.markers[i]) return; const s = this.stretchOf(i); const on = !!lit && s[0] === lit[0] && s[1] === lit[1]; const el = this.markers[i].getElement(); el.classList.toggle('lit', on); el.classList.toggle('pulse', on && pulse); });
   }
 
   renderLabels() {

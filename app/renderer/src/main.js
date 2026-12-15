@@ -137,7 +137,7 @@ function keyboard() {
       if (!$('#context-menu').hidden) return hideContextMenu();
       { const open = document.querySelector('.export-menu'); if (open) return open.remove(); } // Esc closes an open menu first, not the panel under it
       if (app.mode === 'measure') { if (app.view.editor && app.view.editor.adding && app.view.editor.points.length > 1) return app.view.editor.setAdding(false); return closeMeasure(); }
-      if (app.mode === 'route' && app.view.editor && (app.view.editor.adding === 'stop' || app.view.editor.adding === 'draw')) return app.view.editor.adding === 'draw' ? app.view.editor.finishDrawing() : app.view.editor.setAdding(false);
+      if (app.mode === 'route' && app.view.editor && ['stop', 'draw', 'bend'].includes(app.view.editor.adding)) return app.view.editor.adding === 'draw' ? app.view.editor.finishDrawing() : app.view.editor.setAdding(false);
       if (typing) return document.activeElement.blur();
       if (!$('#sheet').hidden) return closeSheet();
       return;
