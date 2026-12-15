@@ -444,6 +444,10 @@ select.select option { background: var(--paper); color: var(--ink); }
 .course:disabled { opacity: .45; cursor: default; }
 .btn-row.tight { margin-top: 10px; flex-wrap: wrap; }
 .btn-row.tight .btn { height: 34px; padding: 0 12px; font-size: 14px; }
+/* a quiet button: an extra that most people never need, kept out of the way at the end of its row */
+.btn.quiet { background: transparent; box-shadow: none; border-color: transparent; color: var(--ink-2); font-weight: 600; padding-left: 8px; padding-right: 8px; margin-left: auto; }
+.btn.quiet:hover:not(:disabled) { color: var(--accent); background: var(--paper-2); }
+.btn.quiet svg.ic { width: 15px; height: 15px; }
 /* on the map, a stop is never hidden: the start, stops and finish sit above the dots, and the dots above the time labels */
 .maplibregl-marker.route-bubble { z-index: 1; } .maplibregl-marker.vertex { z-index: 2; } .maplibregl-marker.vertex.lettered { z-index: 3; }
 /* the line between two rows of a route: its distance and time, then Bend and Put back for that stretch */

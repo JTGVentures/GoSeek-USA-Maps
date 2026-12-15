@@ -45,6 +45,7 @@ export async function openRoutePlanner(route, seed = [], { finishPinned = false,
   let result = null; // the answer for the chosen course
   let notice = null; // why part of the route is a straight line
   let working = false; let token = 0; let showSteps = false; let moved = false;
+  let adjusting = false; // Adjust route is on: the bending dots and the Bend buttons are showing
   const cache = new Map(); // answers already worked out for these stops, by course
   let others = {}; // course -> answer, for the other ways to go
   app.mode = 'route';
@@ -205,10 +206,10 @@ export async function openRoutePlanner(route, seed = [], { finishPinned = false,
     if (!byRoad()) tools = shaped > 0 ? h('button', { class: 'link', title: 'Remove the shaping points on this stretch', onClick: () => editor.clearShaping(prev, i) }, 'Put back') : null;
     else if (bending) tools = [h('span', { class: 'leg-note' }, 'Now click the road it should pass'), h('button', { class: 'link', title: 'Leave this stretch as it is', onClick: () => editor.setAdding(false) }, 'Cancel')];
     else if (result && !working && (!editor.adding || editor.adding === 'ends')) tools = [
-      h('button', { class: 'link bend', title: `Send the stretch from ${stretch} another way. Press this, then click the road it should pass. You can also drag its blue dot on the map.`, onClick: () => editor.startBend(prev, i) }, icon('move'), shaped > 0 ? 'Bend again' : 'Bend'),
+      adjusting ? h('button', { class: 'link bend', title: `Send the stretch from ${stretch} another way. Press this, then click the road it should pass. You can also drag its blue dot on the map.`, onClick: () => editor.startBend(prev, i) }, icon('move'), shaped > 0 ? 'Bend again' : 'Bend') : null,
       shaped > 0 ? h('button', { class: 'link', title: `Remove the bend. ${stretch} goes back to the usual way.`, onClick: () => editor.clearShaping(prev, i) }, 'Put back') : null];
     const li = h('li', { class: 'leg' + (bending ? ' bending' : ''), 'data-from': String(prev) }, h('span', { class: 'leg-text' }, text + (byRoad() && shaped > 0 ? ', bent' : '')), tools);
-    if (byRoad()) { li.addEventListener('mouseenter', () => editor.setHot([prev, i])); li.addEventListener('mouseleave', () => editor.setHot(null)); }
+    if (byRoad() && adjusting) { li.addEventListener('mouseenter', () => editor.setHot([prev, i])); li.addEventListener('mouseleave', () => editor.setHot(null)); }
     return li;
   }
 
@@ -246,6 +247,10 @@ export async function openRoutePlanner(route, seed = [], { finishPinned = false,
 
   function draw() {
     const u = units(); const count = realStops().length;
+    // On a route that follows the roads, the bending dots and Bend buttons stay out of sight until Adjust route is pressed.
+    // A route drawn by hand is shaped with its dots, so there they always show.
+    if (!byRoad() || count < 2) adjusting = false;
+    editor.setDots(!byRoad() || adjusting);
     // courses, each with its time once known
     courseBox.replaceChildren(...COURSES.map(([key, label, ic, tip]) => {
       const off = key !== 'draw' && (!canRoute || (key !== 'fast' && r.mode !== 'drive'));
@@ -271,8 +276,9 @@ export async function openRoutePlanner(route, seed = [], { finishPinned = false,
     else if (editor.noStart && editor.noFinish) message = 'Your stops are in. Now type or click your start, then your finish.';
     else if (editor.noStart) message = 'Now type or click where you start.';
     else if (editor.noFinish) message = count === 1 ? 'Start is set. Now type or click your finish.' : `Now type or click your finish. Until then the route is drawn as far as ${lastStop}.`;
+    else if (adjusting) message = 'Adjusting the route. Press Bend beside a stretch in the list, then click the road it should pass. Or drag that stretch\'s blue dot on the map. The dots are not stops. Press Done adjusting when you are finished.';
     else if (notice) message = notice;
-    else { quiet = true; message = byRoad() ? 'Other ways to go are drawn faintly with their times: click one to take it. The blue dots with arrows are not stops. Drag one, or press Bend in the list, to send that stretch another way.' : 'Drag the small dots to shape your line, or press Draw path and click it out point by point.'; }
+    else { quiet = true; message = byRoad() ? 'Other ways to go are drawn faintly with their times: click one to take it. To send part of the route down a road of your choice, press Adjust route.' : 'Drag the small dots to shape your line, or press Draw path and click it out point by point.'; }
     hint.replaceChildren(h('div', { class: 'hint' + (quiet ? ' quiet' : '') }, icon(notice && count > 1 && !editor.adding ? 'triangle-alert' : 'info'), h('span', null, message)));
     const placing = ['stop', 'draw', 'bend'].includes(editor.adding);
     actions.replaceChildren(...(count < 1 ? [] : [
@@ -284,7 +290,11 @@ export async function openRoutePlanner(route, seed = [], { finishPinned = false,
           ? h('button', { class: 'btn primary', disabled: true }, icon('plus'), 'Now click the map')
           : h('button', { class: 'btn', title: 'Add a stop. It goes after your other stops and before the finish.', disabled: editor.adding === 'bend', onClick: () => { editor.setAdding('stop'); setTimeout(() => { const box = list.querySelector('.stop-input[aria-label="New stop"]'); if (box) box.focus(); }, 30); } }, icon('plus'), 'Add stop'),
       !byRoad() && !placing && ready() ? h('button', { class: 'btn', title: 'Click out the line point by point', onClick: () => editor.setAdding('draw') }, icon('pencil'), 'Draw path') : null,
-      !placing && count > 1 ? h('button', { class: 'btn', title: 'Turn the route around: it runs from the finish back to the start', onClick: () => editor.reverse() }, icon('undo-2'), 'Reverse') : null,
+      !placing && count > 1 && !adjusting ? h('button', { class: 'btn', title: 'Turn the route around: it runs from the finish back to the start', onClick: () => editor.reverse() }, icon('undo-2'), 'Reverse') : null,
+      // a quiet extra, off to the side: most routes never need it
+      byRoad() && count > 1 && editor.adding !== 'stop' && editor.adding !== 'draw' ? (adjusting
+        ? h('button', { class: 'btn primary', id: 'btn-adjust', title: 'Hide the dots and the Bend buttons. Your changes stay.', onClick: () => { adjusting = false; draw(); } }, icon('check'), 'Done adjusting')
+        : h('button', { class: 'btn quiet', id: 'btn-adjust', title: 'Send part of the route down a road of your choice. Shows a blue dot and a Bend button for each stretch.', disabled: !result || working, onClick: () => { adjusting = true; draw(); } }, icon('move'), 'Adjust route')) : null,
     ].filter(Boolean)));
     // totals
     const t = totalsNow(); r.distance_m = t.meters; r.duration_s = t.seconds;

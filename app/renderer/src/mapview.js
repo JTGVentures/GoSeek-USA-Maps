@@ -311,6 +311,7 @@ class PathEditor {
     this.noStart = !!noStart; this.noFinish = !!noFinish;
     this.handles = handles; this.onChange = onChange; this.onState = onState;
     this.bendLeg = null; this.hot = null; this.onHot = null;
+    this.dots = true; // whether the bending dots are on the map. The route planner keeps them off until Adjust route is pressed.
     this.normalize();
     this.adding = lettered ? (this.noStart || this.noFinish ? 'ends' : false) : 'free';
     this.markers = []; this.labelMarkers = []; this.handleMarkers = []; this.cursor = null;
@@ -404,6 +405,8 @@ class PathEditor {
   // The route ends at its last stop: that stop becomes the finish because the person said so.
   endAtLastStop() { if (!this.noFinish || !this.points.length || this.role(this.points.length - 1) !== 'stop' || this.points.filter((q) => !q.via).length < 2) return; this.noFinish = false; this.changed(); }
   stopPlacing() { if (this.adding === 'stop' || this.adding === 'draw' || this.adding === 'bend') { this.adding = false; this.bendLeg = null; this.cursor = null; this.map.getCanvas().style.cursor = ''; } }
+  // Shows or hides every bending dot: the fresh one on each stretch and the ones already dragged.
+  setDots(on) { on = !!on; if (this.dots === on) return; this.dots = on; if (!on) this.setHot(null); if (!on && this.adding === 'bend') return this.setAdding(false); this.renderHandles(); }
   // Bending: one stretch, between the real points at a and b, is sent through a spot.
   startBend(a, b) { this.bendLeg = [a, b]; this.setAdding('bend'); }
   bendAt(a, b, p) {
@@ -522,8 +525,10 @@ class PathEditor {
   renderHandles() {
     for (const m of this.handleMarkers) m.remove();
     this.handleMarkers = [];
+    // a dot that was dragged earlier is tucked away with the rest while the dots are off; the route still passes it
+    this.points.forEach((p, i) => { if (p.via && this.markers[i]) this.markers[i].getElement().hidden = !this.dots; });
     // no bending dots while a stop is being placed or a path drawn: a click on the line must reach the map
-    if (!this.handles || this.points.length < 2 || this.adding === 'draw' || this.adding === 'stop') return;
+    if (!this.handles || !this.dots || this.points.length < 2 || this.adding === 'draw' || this.adding === 'stop') return;
     const road = this.byRoad(); const n = this.points.length;
     // a dragged dot is drawn on the road it snapped to, so it never floats beside the line
     this.points.forEach((p, i) => {

@@ -109,7 +109,7 @@ CARDS = [
     ('offline', 'Secure offline maps', 'Every road, town and label is read from files on your own drive. Storms, outages and dead zones do not matter.', '#maps'),
     ('route', 'Offline directions', 'Turn-by-turn driving, biking and walking directions, with the time and distance, worked out on your computer.', '#routes'),
     ('map', 'Built-in routes', 'Fastest, mainly highways, back roads or the less traveled way. Each one is drawn on the map with its time.', '#routes'),
-    ('pencil', 'Create your own route', 'Draw the line yourself, on or off the road, or drag one blue dot to bend any stretch.', '#own-route'),
+    ('pencil', 'Create your own route', 'Draw the line yourself, on or off the road, or use Adjust route to bend any stretch of a road route.', '#own-route'),
     ('printer', 'Save and export routes', 'Keep routes on the map, print turn-by-turn directions, or hand someone a clean map page.', '#export'),
     ('ruler', 'Measure distance', 'Click points on the map for the length of each stretch, the total and the bearing.', '#measure'),
     ('search', 'Search and locate', 'Street addresses, towns, ZIP codes and coordinates, found with no internet.', '#search'),
@@ -192,11 +192,11 @@ PAGES['index'] = dict(
         kind='navy', anchor='routes', eyebrow='Routes') + show(
         'Create your own route',
         '<p class="sec-sub">Take the route the app suggests and make it yours, or draw the whole thing by hand.</p>' + ul(
-            'Bend one stretch at a time: press Bend beside it in the list, or drag its blue dot on the map',
+            'Adjust route lets you send any one stretch down a road of your choice, then tucks the tools away again',
             'Draw my own lets you shape the line point by point, on or off the road',
             'Reorder stops, reverse the route, and pick a color for the line',
             'Double-click a bend to remove it'),
-        win('route', 'A route in Albany with a start, one stop and a finish. Each stretch of the blue line has one blue dot in the middle for bending it.') + '<figure class="inset">' + '<img loading="lazy" src="img/draw.webp" width="1600" height="1000" alt="The same route with the Draw my own course picked, shown as straight lines between points."></figure>',
+        win('route', 'A route in Albany with a start, one stop and a finish, with the time for each way to go.') + '<figure class="inset">' + '<img loading="lazy" src="img/draw.webp" width="1600" height="1000" alt="The same route with the Draw my own course picked, shown as straight lines between points."></figure>',
         flip=True, anchor='own-route', eyebrow='Your own route') + f'''
   <section class="band tint" id="export">
     <div class="wrap show">
