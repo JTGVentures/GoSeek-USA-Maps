@@ -3,5 +3,11 @@
   "buildCommand": "",
   "installCommand": "",
   "framework": null,
-  "cleanUrls": true
+  "cleanUrls": true,
+  "redirects": [
+    { "source": "/maps", "destination": "/#maps", "permanent": false },
+    { "source": "/routes", "destination": "/#routes", "permanent": false },
+    { "source": "/location", "destination": "/#location", "permanent": false },
+    { "source": "/shop", "destination": "/gps", "permanent": false }
+  ]
 }

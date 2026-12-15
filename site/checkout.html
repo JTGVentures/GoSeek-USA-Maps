@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkout | GoSeek Offline Maps</title>
+<meta name="description" content="Your order for the GoSeek GPS receiver.">
+<meta property="og:title" content="GoSeek Offline Maps">
+<meta property="og:description" content="Secure offline maps of the United States that keep working when the internet does not.">
+<meta property="og:image" content="img/directions.webp">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+</head>
+<body class="p-checkout">
+
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="./"><img src="img/icon.png" alt="" width="34" height="34"><span class="word">GoSeek</span><span class="product">Offline Maps</span></a>
+    <nav class="topnav" aria-label="Pages"><a href="./#features">Features</a><a href="./#maps">Maps</a><a href="./#routes">Routes</a><a href="gps">GPS receiver</a><a href="security">Security and reliability</a></nav>
+    <div class="top-actions">
+      <a class="cart" href="checkout" aria-current="page" aria-label="Cart and checkout"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg><span>Cart</span><b data-cart-count hidden>0</b></a>
+      <a class="btn" href="download"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>Download</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="page-head slim">
+    <div class="wrap">
+      <h1>Checkout</h1>
+      <p class="lead">Review your order for the GoSeek GPS receiver.</p>
+    </div>
+  </section>
+
+  <section class="band white checkout">
+    <div class="wrap">
+      <p class="banner" data-presale><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><span>The GoSeek GPS receiver is not on sale yet. You can build your order here. Payment opens when it is ready to ship.</span></p>
+      <div class="co" data-checkout>
+        <div class="co-main">
+          <h2>Your order</h2>
+          <div class="line-item" data-line>
+            <img src="img/receiver-front.webp" width="1600" height="1200" alt="">
+            <div class="li-txt"><h3>GoSeek GPS receiver</h3><p>USB GPS stick for GoSeek Offline Maps</p><button type="button" class="link" data-remove>Remove</button></div>
+            <div class="qty" data-qty><button type="button" data-step="-1" aria-label="One fewer"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><input type="text" inputmode="numeric" value="1" aria-label="Quantity"><button type="button" data-step="1" aria-label="One more"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></button></div>
+            <div class="li-price" data-line-total></div>
+          </div>
+          <div class="empty" data-empty hidden>
+            <h3>Your cart is empty</h3>
+            <p>Add the GoSeek GPS receiver to see your order here.</p>
+            <a class="btn" href="gps">See the GPS receiver</a>
+          </div>
+          <div class="free-line">
+            <img src="img/icon.png" width="44" height="44" alt="">
+            <div><h3>GoSeek Offline Maps</h3><p>The app is a free download and is not part of this order.</p></div>
+            <a class="btn small ghost" href="download">Download</a>
+          </div>
+        </div>
+        <aside class="co-side" data-summary>
+          <h2>Summary</h2>
+          <dl>
+            <div><dt>Receivers</dt><dd data-count>1</dd></div>
+            <div><dt>Subtotal</dt><dd data-subtotal></dd></div>
+            <div><dt>Shipping and tax</dt><dd>Worked out at payment</dd></div>
+            <div class="total"><dt>Total</dt><dd data-total></dd></div>
+          </dl>
+          <a class="btn big block" href="#" data-pay aria-disabled="true">Payment opens at launch</a>
+          <p class="fine" data-pay-note>Nothing is charged and nothing is sent from this page.</p>
+          <ul class="assure">
+            <li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg><span>Payment is taken on a secure page run by the payment provider. This site never asks for your card number.</span></li>
+            <li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>No account needed. Your cart is kept only in this browser.</span></li>
+          </ul>
+        </aside>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-top">
+      <div class="foot-brand">
+        <a class="brand" href="./"><img src="img/icon.png" alt="" width="34" height="34"><span class="word">GoSeek</span><span class="product">Offline Maps</span></a>
+        <p>Secure offline maps of the United States for Windows. Simple, fast and yours alone.</p>
+        <div class="cta-row">
+          <a class="btn onblue" href="download"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>Download</a>
+          <a class="btn line" href="checkout"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg>Checkout</a>
+        </div>
+      </div>
+      <nav aria-label="Features"><h4>The app</h4><a href="./#features">Features</a><a href="./#maps">Maps and search</a><a href="./#routes">Directions and routes</a><a href="./#export">Save and export</a><a href="./#location">Location and GPS</a><a href="whats-new">What's new</a></nav>
+      <nav aria-label="Shop"><h4>GPS hardware</h4><a href="gps">GoSeek GPS receiver</a><a href="gps#how">How it works</a><a href="checkout">Cart and checkout</a></nav>
+      <nav aria-label="Trust"><h4>Trust</h4><a href="security">Security</a><a href="security#reliability">Reliability</a><a href="download">Download</a></nav>
+    </div>
+    <div class="foot-fine">
+      <p>GoSeek Offline Maps is published by JTG Ventures.</p>
+      <p>Map data © OpenStreetMap contributors (Open Database License). Detailed tiles by the Protomaps basemap project. Starter map and terrain made with Natural Earth. Place names from GeoNames (CC BY 4.0).</p>
+    </div>
+  </div>
+</footer>
+
+<script src="config.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

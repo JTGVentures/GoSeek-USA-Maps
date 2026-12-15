@@ -31,7 +31,21 @@ This writes `release/GoSeek-Offline-Maps-<version>-win-x64.zip`. `node tools/bui
 
 ## Deploy the website
 
-Import this repository in Vercel. `vercel.json` already points Vercel at the `site` folder; no build step is needed. The download link and version are set in `site/config.js`. To change the wording of a page, edit `tools/build-site.py` and run `python3 tools/build-site.py`.
+Import this repository in Vercel. `vercel.json` already points Vercel at the `site` folder; no build step is needed. To change the wording of a page, edit `tools/build-site.py` and run `python3 tools/build-site.py`. The release notes on the What's new page are in `tools/site-changelog.html`.
+
+Pages: Home (every feature), GPS receiver (the shop page), Checkout, Security and reliability, What's new and Download.
+
+`site/config.js` holds the settings that change without a rebuild:
+
+| Setting | What it does |
+|---|---|
+| `windowsDownloadUrl`, `version` | The installer the download buttons point to. |
+| `receiverForSale` | `true` when the GPS receiver can be bought. Until then the shop page says "Coming soon" and checkout cannot take payment. |
+| `receiverPrice` | Price of one receiver in US dollars, for example `'49.00'`. |
+| `receiverCheckoutUrl` | Link to a hosted payment page (for example a Stripe Payment Link or a Shopify checkout link). The site never collects card details itself. |
+| `receiverNote` | Optional line under the Add to cart button. |
+
+The receiver pictures in `site/img/receiver-*.webp` are design previews. Replace them with product photos of the same names when the hardware exists.
 
 ## How privacy is enforced
 

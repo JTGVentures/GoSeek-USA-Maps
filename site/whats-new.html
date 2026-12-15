@@ -7,108 +7,139 @@
 <meta name="description" content="New features in GoSeek Offline Maps, what is in the app today and what is in development.">
 <meta property="og:title" content="GoSeek Offline Maps">
 <meta property="og:description" content="Secure offline maps of the United States that keep working when the internet does not.">
-<meta property="og:image" content="img/hero.webp">
+<meta property="og:image" content="img/directions.webp">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="site.css">
 </head>
-<body>
+<body class="p-whats-new">
 
-<header class="nav">
-  <a class="brand" href="./"><img src="img/icon.png" alt="" width="34" height="34"><span class="word">GoSeek</span><span class="product">Offline Maps</span></a>
-  <nav aria-label="Pages"><a href="maps">Maps</a><a href="routes">Routes</a><a href="location">Location and GPS</a><a href="security">Security</a><a href="whats-new" aria-current="page">What's new</a></nav>
-  <a class="btn small" href="download">Download</a>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="./"><img src="img/icon.png" alt="" width="34" height="34"><span class="word">GoSeek</span><span class="product">Offline Maps</span></a>
+    <nav class="topnav" aria-label="Pages"><a href="./#features">Features</a><a href="./#maps">Maps</a><a href="./#routes">Routes</a><a href="gps">GPS receiver</a><a href="security">Security and reliability</a></nav>
+    <div class="top-actions">
+      <a class="cart" href="checkout" aria-label="Cart and checkout"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg><span>Cart</span><b data-cart-count hidden>0</b></a>
+      <a class="btn" href="download"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>Download</a>
+    </div>
+  </div>
 </header>
 
 <main>
   <section class="page-head">
-    <h1>What's new</h1>
-    <p class="lead">An early build that gets better every week. Here is what just landed and what is next.</p>
-  </section>
-  <section class="log">
-    <article>
-      <h2>Version 0.3.8</h2>
-      <ul>
-        <li><b>Simpler route dots.</b> Each stretch of a route has one blue dot, on the line, in the middle. Drag it to send that stretch another way. Dragging no longer adds more dots.</li>
-        <li><b>Markers where they belong.</b> Stops and dots are drawn exactly on their spot. In earlier builds they could appear shifted away from the route.</li>
-        <li><b>Cleaner printed maps.</b> A captured map now fills the page, with no text printed over it. The page carries the title, the date and one credit line. Route maps also show the distance and time.</li>
-        <li><b>Light colors for paper.</b> If you use the dark look, Capture takes the picture in the light map colors so it prints clearly and saves ink. One press keeps the dark colors.</li>
-        <li><b>A clear Online light.</b> The light at the bottom left turns red and says Online while Wi-Fi location is on. With a USB GPS receiver it says GPS on, since that uses no internet.</li>
-      </ul>
-    </article>
-    <article>
-      <h2>Version 0.3.7</h2>
-      <ul>
-        <li><b>Right-click routes, in any order.</b> "Add a stop here" on the right-click menu now works before the route has a start and a finish. Build a route as start, stops, finish, or in any other order, and each stop keeps its place.</li>
-        <li><b>Easier clicks.</b> A click on the map still counts when the pointer slips a little, which helps on trackpads and touchscreens. The bending dots step aside while you place a stop.</li>
-      </ul>
-    </article>
-    <article>
-      <h2>Version 0.3.6</h2>
-      <ul>
-        <li><b>ZIP codes built in.</b> ZIP code areas for the whole United States now come with the app. Click any spot or look up any address and its ZIP code is there, with no download and no internet.</li>
-      </ul>
-    </article>
-    <article>
-      <h2>Version 0.3.5</h2>
-      <ul>
-        <li><b>Update maps.</b> One button checks for newer map data and downloads it again for the maps you have. Your current maps keep working until it is done, and the app switches when it restarts.</li>
-      </ul>
-    </article>
-    <article>
-      <h2>Version 0.3.4</h2>
-      <ul>
-        <li><b>USB GPS receiver.</b> Find your position with no internet. The dot follows you as you move, with speed and satellite count.</li>
-        <li><b>Choose how and how long.</b> Each time you turn location on, pick Wi-Fi or USB and how long it stays on: 15 minutes, 1 hour, 4 hours, your own time, or until you turn it off.</li>
-        <li><b>Clear on and off.</b> A box above the location button shows what is on and has a Turn off location button. The button itself shows a line through it while location is off.</li>
-        <li><b>Safer by default.</b> Location also turns off when the computer is locked or goes to sleep.</li>
-        <li><b>Recovery code as a PDF.</b> Save a ready-to-print page with your recovery code on it.</li>
-        <li><b>Capture.</b> Save any part of the map as a PDF or a PNG picture: drag a box, or use a portrait or landscape page frame.</li>
-        <li><b>Export, three ways.</b> Turn-by-turn PDF, GPX file, or a picture of the map with the route on it.</li>
-        <li><b>Compass letters.</b> N, E, S and W on the edges of the map, and on captured pictures. They move when you turn the map.</li>
-        <li><b>Map dates.</b> Each downloaded map shows the day you downloaded it.</li>
-      </ul>
-    </article>
-    <article>
-      <h2>Version 0.3.3</h2>
-      <ul>
-        <li>Maps you pick in setup start downloading when setup finishes, with progress under the Settings button.</li>
-        <li>Turn-by-turn directions as a PDF.</li>
-        <li>Bigger, easier handles for drawing your own route.</li>
-      </ul>
-    </article>
-    <article>
-      <h2>Versions 0.3.0 to 0.3.2</h2>
-      <ul>
-        <li>Directions that follow the roads with no internet, with course choices and other ways to go.</li>
-        <li>Street address search, a built-in how-to guide and a Windows installer.</li>
-        <li>Whole-country downloads that pause, resume and recover from interruptions.</li>
-      </ul>
-    </article>
-  </section>
-
-  <section class="next">
-    <h2>In development</h2>
-    <div class="cols">
-      <div><ul class="soon">
-        <li>The GoSeek GPS receiver</li>
-        <li>A signed installer</li>
-      </ul></div>
-      <div><ul class="soon">
-        <li>Mac and Linux versions</li>
-      </ul></div>
+    <div class="wrap">
+      <h1>What's new</h1>
+      <p class="lead">An early build that gets better every week. Here is what just landed and what is next.</p>
+      
     </div>
   </section>
-  <section class="closing">
-    <h2>Maps that work when nothing else does</h2>
-    <a class="btn" href="download" data-download>Download for Windows</a>
-    <p class="fine" data-download-note>Windows 10 and 11. About 150 MB, plus the maps you choose.</p>
+  <section class="band white">
+    <div class="wrap narrow log">
+<article>
+  <h2>Version 0.3.8</h2>
+  <ul>
+    <li><b>Simpler route dots.</b> Each stretch of a route has one blue dot, on the line, in the middle. Drag it to send that stretch another way. Dragging no longer adds more dots.</li>
+    <li><b>Markers where they belong.</b> Stops and dots are drawn exactly on their spot. In earlier builds they could appear shifted away from the route.</li>
+    <li><b>Cleaner printed maps.</b> A captured map now fills the page, with no text printed over it. The page carries the title, the date and one credit line. Route maps also show the distance and time.</li>
+    <li><b>Light colors for paper.</b> If you use the dark look, Capture takes the picture in the light map colors so it prints clearly and saves ink. One press keeps the dark colors.</li>
+    <li><b>A clear Online light.</b> The light at the bottom left turns red and says Online while Wi-Fi location is on. With a USB GPS receiver it says GPS on, since that uses no internet.</li>
+  </ul>
+</article>
+<article>
+  <h2>Version 0.3.7</h2>
+  <ul>
+    <li><b>Right-click routes, in any order.</b> "Add a stop here" on the right-click menu now works before the route has a start and a finish. Build a route as start, stops, finish, or in any other order, and each stop keeps its place.</li>
+    <li><b>Easier clicks.</b> A click on the map still counts when the pointer slips a little, which helps on trackpads and touchscreens. The bending dots step aside while you place a stop.</li>
+  </ul>
+</article>
+<article>
+  <h2>Version 0.3.6</h2>
+  <ul>
+    <li><b>ZIP codes built in.</b> ZIP code areas for the whole United States now come with the app. Click any spot or look up any address and its ZIP code is there, with no download and no internet.</li>
+  </ul>
+</article>
+<article>
+  <h2>Version 0.3.5</h2>
+  <ul>
+    <li><b>Update maps.</b> One button checks for newer map data and downloads it again for the maps you have. Your current maps keep working until it is done, and the app switches when it restarts.</li>
+  </ul>
+</article>
+<article>
+  <h2>Version 0.3.4</h2>
+  <ul>
+    <li><b>USB GPS receiver.</b> Find your position with no internet. The dot follows you as you move, with speed and satellite count.</li>
+    <li><b>Choose how and how long.</b> Each time you turn location on, pick Wi-Fi or USB and how long it stays on: 15 minutes, 1 hour, 4 hours, your own time, or until you turn it off.</li>
+    <li><b>Clear on and off.</b> A box above the location button shows what is on and has a Turn off location button. The button itself shows a line through it while location is off.</li>
+    <li><b>Safer by default.</b> Location also turns off when the computer is locked or goes to sleep.</li>
+    <li><b>Recovery code as a PDF.</b> Save a ready-to-print page with your recovery code on it.</li>
+    <li><b>Capture.</b> Save any part of the map as a PDF or a PNG picture: drag a box, or use a portrait or landscape page frame.</li>
+    <li><b>Export, three ways.</b> Turn-by-turn PDF, GPX file, or a picture of the map with the route on it.</li>
+    <li><b>Compass letters.</b> N, E, S and W on the edges of the map, and on captured pictures. They move when you turn the map.</li>
+    <li><b>Map dates.</b> Each downloaded map shows the day you downloaded it.</li>
+  </ul>
+</article>
+<article>
+  <h2>Version 0.3.3</h2>
+  <ul>
+    <li>Maps you pick in setup start downloading when setup finishes, with progress under the Settings button.</li>
+    <li>Turn-by-turn directions as a PDF.</li>
+    <li>Bigger, easier handles for drawing your own route.</li>
+  </ul>
+</article>
+<article>
+  <h2>Versions 0.3.0 to 0.3.2</h2>
+  <ul>
+    <li>Directions that follow the roads with no internet, with course choices and other ways to go.</li>
+    <li>Street address search, a built-in how-to guide and a Windows installer.</li>
+    <li>Whole-country downloads that pause, resume and recover from interruptions.</li>
+  </ul>
+</article>
+
+    </div>
+  </section>
+
+  <section class="band tint">
+    <div class="wrap narrow">
+      <h2>In development</h2>
+      <ul class="plain-list">
+        <li>The GoSeek GPS receiver. <a href="gps">See the design</a></li>
+        <li>A signed installer, so Windows stops warning about an unknown publisher</li>
+        <li>Mac and Linux versions</li>
+      </ul>
+    </div>
+  </section>
+  <section class="cta-band">
+    <div class="wrap">
+      <h2>Maps that work when nothing else does</h2>
+      <p>One installer for Windows 10 and 11. No account to create.</p>
+      <div class="cta-row center">
+        <a class="btn big onblue" href="download" data-download><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>Download for Windows</a>
+        <a class="btn big line" href="gps">See the GPS receiver</a>
+      </div>
+      <p class="fine" data-download-note>Windows 10 and 11. About 150 MB, plus the maps you choose.</p>
+    </div>
   </section>
 </main>
 
 <footer>
-  <nav aria-label="Pages"><a href="./">Home</a><a href="maps">Maps</a><a href="routes">Routes</a><a href="location">Location and GPS</a><a href="security">Security</a><a href="whats-new">What's new</a><a href="download">Download</a></nav>
-  <p>GoSeek Offline Maps is published by JTG Ventures.</p>
-  <p>Map data © OpenStreetMap contributors (Open Database License). Detailed tiles by the Protomaps basemap project. Starter map and terrain made with Natural Earth. Place names from GeoNames (CC BY 4.0).</p>
+  <div class="wrap">
+    <div class="foot-top">
+      <div class="foot-brand">
+        <a class="brand" href="./"><img src="img/icon.png" alt="" width="34" height="34"><span class="word">GoSeek</span><span class="product">Offline Maps</span></a>
+        <p>Secure offline maps of the United States for Windows. Simple, fast and yours alone.</p>
+        <div class="cta-row">
+          <a class="btn onblue" href="download"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>Download</a>
+          <a class="btn line" href="checkout"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg>Checkout</a>
+        </div>
+      </div>
+      <nav aria-label="Features"><h4>The app</h4><a href="./#features">Features</a><a href="./#maps">Maps and search</a><a href="./#routes">Directions and routes</a><a href="./#export">Save and export</a><a href="./#location">Location and GPS</a><a href="whats-new">What's new</a></nav>
+      <nav aria-label="Shop"><h4>GPS hardware</h4><a href="gps">GoSeek GPS receiver</a><a href="gps#how">How it works</a><a href="checkout">Cart and checkout</a></nav>
+      <nav aria-label="Trust"><h4>Trust</h4><a href="security">Security</a><a href="security#reliability">Reliability</a><a href="download">Download</a></nav>
+    </div>
+    <div class="foot-fine">
+      <p>GoSeek Offline Maps is published by JTG Ventures.</p>
+      <p>Map data © OpenStreetMap contributors (Open Database License). Detailed tiles by the Protomaps basemap project. Starter map and terrain made with Natural Earth. Place names from GeoNames (CC BY 4.0).</p>
+    </div>
+  </div>
 </footer>
 
 <script src="config.js"></script>

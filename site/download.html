@@ -7,58 +7,79 @@
 <meta name="description" content="Download GoSeek Offline Maps for Windows 10 and 11. Free during the early build.">
 <meta property="og:title" content="GoSeek Offline Maps">
 <meta property="og:description" content="Secure offline maps of the United States that keep working when the internet does not.">
-<meta property="og:image" content="img/hero.webp">
+<meta property="og:image" content="img/directions.webp">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="site.css">
 </head>
-<body>
+<body class="p-download">
 
-<header class="nav">
-  <a class="brand" href="./"><img src="img/icon.png" alt="" width="34" height="34"><span class="word">GoSeek</span><span class="product">Offline Maps</span></a>
-  <nav aria-label="Pages"><a href="maps">Maps</a><a href="routes">Routes</a><a href="location">Location and GPS</a><a href="security">Security</a><a href="whats-new">What's new</a></nav>
-  <a class="btn small" href="download" aria-current="page">Download</a>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="./"><img src="img/icon.png" alt="" width="34" height="34"><span class="word">GoSeek</span><span class="product">Offline Maps</span></a>
+    <nav class="topnav" aria-label="Pages"><a href="./#features">Features</a><a href="./#maps">Maps</a><a href="./#routes">Routes</a><a href="gps">GPS receiver</a><a href="security">Security and reliability</a></nav>
+    <div class="top-actions">
+      <a class="cart" href="checkout" aria-label="Cart and checkout"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg><span>Cart</span><b data-cart-count hidden>0</b></a>
+      <a class="btn" href="download" aria-current="page"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>Download</a>
+    </div>
+  </div>
 </header>
 
 <main>
   <section class="page-head">
-    <h1>Download GoSeek Offline Maps</h1>
-    <p class="lead">One installer for Windows 10 and 11. No account to create.</p>
-    <div class="cta">
-      <a class="btn" href="#" data-download>Download for Windows</a>
+    <div class="wrap">
+      <h1>Download GoSeek Offline Maps</h1>
+      <p class="lead">One installer for Windows 10 and 11. No account to create.</p>
+      <div class="cta-row">
+        <a class="btn big" href="#" data-download><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>Download for Windows</a>
+        <a class="btn big ghost" href="gps">See the GPS receiver</a>
+      </div>
       <p class="fine" data-download-note>Windows 10 and 11. About 150 MB, plus the maps you choose.</p>
     </div>
   </section>
-
-  <section class="steps">
-    <h2>Up and running in four steps</h2>
-    <ol>
-      <li><h3>Download the app</h3><p>Run the installer and choose where the app and your data are kept.</p></li>
-      <li><h3>Walk through setup</h3><p>Read and accept the terms, pick dark or light, miles or kilometers.</p></li>
-      <li><h3>Choose your maps</h3><p>A few states or the whole United States. You see an estimated size as you choose, and you can pause and resume.</p></li>
-      <li><h3>Go offline</h3><p>Turn off Wi-Fi if you like. Everything keeps working.</p></li>
-    </ol>
-    <div class="pair">
-      <figure class="shot"><img loading="lazy" src="img/setup.webp" width="1600" height="1000" alt="The welcome page of setup."></figure>
-      <figure class="shot"><img loading="lazy" src="img/setup-maps.webp" width="1600" height="1000" alt="The Choose your maps page of setup with a list of states and an estimated download size."></figure>
+  <section class="band tint">
+    <div class="wrap">
+      <div class="sec-head"><h2>Up and running in four steps</h2></div>
+      <ol class="steps four">
+        <li><h3>Download the app</h3><p>Run the installer and choose where the app and your data are kept.</p></li>
+        <li><h3>Walk through setup</h3><p>Read and accept the terms, pick dark or light, miles or kilometers.</p></li>
+        <li><h3>Choose your maps</h3><p>A few states or the whole United States. You see an estimated size as you choose, and you can pause and resume.</p></li>
+        <li><h3>Go offline</h3><p>Turn off Wi-Fi if you like. Everything keeps working.</p></li>
+      </ol>
+      <div class="pair">
+        <figure class="win "><div class="win-bar" aria-hidden="true"><i></i><i></i><i></i><span>GoSeek Offline Maps</span></div><img loading="lazy" src="img/setup.webp" width="1600" height="1000" alt="The welcome page of setup."></figure>
+        <figure class="win "><div class="win-bar" aria-hidden="true"><i></i><i></i><i></i><span>GoSeek Offline Maps</span></div><img loading="lazy" src="img/setup-maps.webp" width="1600" height="1000" alt="The Choose your maps page of setup with a list of states and an estimated download size."></figure>
+      </div>
     </div>
   </section>
 
-  <section class="faq">
-    <h2>Questions</h2>
-    <details><summary>Which places does it cover?</summary><p>Street-level maps, directions and address search cover the United States: all 50 states, DC, Puerto Rico and the U.S. Virgin Islands. Zoomed out, you can still see the whole globe with countries, cities and terrain.</p></details>
-    <details><summary>Does it need the internet at all?</summary><p>Only to download the app and the maps you choose. After that you can stay offline for good. Updating maps later is up to you.</p></details>
-    <details><summary>How much space do the maps take?</summary><p>The app with its starter map is about 375 MB installed. A few states are usually around 1 GB. The whole United States is roughly 15 to 20 GB. The app shows the size and your free disk space before it downloads anything.</p></details>
-    <details><summary>Windows says the publisher is unknown. Is that expected?</summary><p>Yes, for now. This early build is not yet signed with a publisher certificate. On the Windows warning, choose More info, then Run anyway. If your PC has Smart App Control turned on, it blocks unsigned apps completely until the signed version is out.</p></details>
-    <details><summary>Where does the map data come from?</summary><p>Street-level maps come from OpenStreetMap, the open map built by millions of contributors. The starter map and terrain come from Natural Earth. Both are open data.</p></details>
-    <details><summary>Is there live traffic, or business hours and reviews?</summary><p>No. Those need a constant internet connection, which is the opposite of what this app is for.</p></details>
-    <details><summary>Will it run on a Mac, on Linux or on a phone?</summary><p>Windows comes first. Mac and Linux versions are planned after the Windows version is finished.</p></details>
+  <section class="band white">
+    <div class="wrap narrow">
+      <h2>Questions</h2>
+      <div class="faq"><details><summary>Which places does it cover?</summary><p>Street-level maps, directions and address search cover the United States: all 50 states, DC, Puerto Rico and the U.S. Virgin Islands. Zoomed out, you can still see the whole globe with countries, cities and terrain.</p></details><details><summary>Does it need the internet at all?</summary><p>Only to download the app and the maps you choose. After that you can stay offline for good. Updating maps later is up to you.</p></details><details><summary>How much space do the maps take?</summary><p>The app with its starter map is about 375 MB installed. A few states are usually around 1 GB. The whole United States is roughly 15 to 20 GB. The app shows the size and your free disk space before it downloads anything.</p></details><details><summary>Windows says the publisher is unknown. Is that expected?</summary><p>Yes, for now. This early build is not yet signed with a publisher certificate. On the Windows warning, choose More info, then Run anyway. If your PC has Smart App Control turned on, it blocks unsigned apps completely until the signed version is out.</p></details><details><summary>Where does the map data come from?</summary><p>Street-level maps come from OpenStreetMap, the open map built by millions of contributors. The starter map and terrain come from Natural Earth. Both are open data.</p></details><details><summary>Is there live traffic, or business hours and reviews?</summary><p>No. Those need a constant internet connection, which is the opposite of what this app is for.</p></details><details><summary>Will it run on a Mac, on Linux or on a phone?</summary><p>Windows comes first. Mac and Linux versions are planned after the Windows version is finished.</p></details></div>
+    </div>
   </section>
 </main>
 
 <footer>
-  <nav aria-label="Pages"><a href="./">Home</a><a href="maps">Maps</a><a href="routes">Routes</a><a href="location">Location and GPS</a><a href="security">Security</a><a href="whats-new">What's new</a><a href="download">Download</a></nav>
-  <p>GoSeek Offline Maps is published by JTG Ventures.</p>
-  <p>Map data © OpenStreetMap contributors (Open Database License). Detailed tiles by the Protomaps basemap project. Starter map and terrain made with Natural Earth. Place names from GeoNames (CC BY 4.0).</p>
+  <div class="wrap">
+    <div class="foot-top">
+      <div class="foot-brand">
+        <a class="brand" href="./"><img src="img/icon.png" alt="" width="34" height="34"><span class="word">GoSeek</span><span class="product">Offline Maps</span></a>
+        <p>Secure offline maps of the United States for Windows. Simple, fast and yours alone.</p>
+        <div class="cta-row">
+          <a class="btn onblue" href="download"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>Download</a>
+          <a class="btn line" href="checkout"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg>Checkout</a>
+        </div>
+      </div>
+      <nav aria-label="Features"><h4>The app</h4><a href="./#features">Features</a><a href="./#maps">Maps and search</a><a href="./#routes">Directions and routes</a><a href="./#export">Save and export</a><a href="./#location">Location and GPS</a><a href="whats-new">What's new</a></nav>
+      <nav aria-label="Shop"><h4>GPS hardware</h4><a href="gps">GoSeek GPS receiver</a><a href="gps#how">How it works</a><a href="checkout">Cart and checkout</a></nav>
+      <nav aria-label="Trust"><h4>Trust</h4><a href="security">Security</a><a href="security#reliability">Reliability</a><a href="download">Download</a></nav>
+    </div>
+    <div class="foot-fine">
+      <p>GoSeek Offline Maps is published by JTG Ventures.</p>
+      <p>Map data © OpenStreetMap contributors (Open Database License). Detailed tiles by the Protomaps basemap project. Starter map and terrain made with Natural Earth. Place names from GeoNames (CC BY 4.0).</p>
+    </div>
+  </div>
 </footer>
 
 <script src="config.js"></script>
