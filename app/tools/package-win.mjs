@@ -72,7 +72,7 @@ await flipFuses(path.join(outDir, 'GoSeek Offline Maps.exe'), {
 });
 
 // The how-to guide sits next to the program so it can be opened without starting the app
-fs.copyFileSync(path.join(root, 'dist', 'guide.html'), path.join(outDir, 'How to use GoSeek Offline Maps.html'));
+fs.copyFileSync(path.join(root, 'dist', 'guide.html'), path.join(outDir, 'GoSeek Map Guide.html'));
 
 const zipOut = path.join(releaseDir, name + '.zip');
 fs.rmSync(zipOut, { force: true });

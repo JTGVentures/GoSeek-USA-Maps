@@ -116,7 +116,7 @@ function buildChrome() {
 
   $('#top-right').append(
     h('button', { class: 'round', id: 'btn-theme', title: 'Switch between light and dark', onClick: () => setTheme(resolveTheme() === 'dark' ? 'light' : 'dark') }),
-    h('button', { class: 'round', title: 'How-to guide', onClick: () => api('guide:open') }, icon('circle-help')),
+    h('button', { class: 'round', title: 'GoSeek Map Guide: how to use the app', onClick: () => api('guide:open') }, icon('circle-help')),
     h('button', { class: 'round', id: 'btn-settings', title: 'Settings', onClick: () => openSettings('maps') }, icon('settings')));
 
   const compass = h('button', { id: 'compass', title: 'Point north up', onClick: () => app.view.map.easeTo({ bearing: 0, pitch: 0, duration: 400 }), html: '<svg viewBox="0 0 24 24" width="22" height="22"><path class="north" d="M12 2.500 15.500 12h-7z"/><path class="south" d="M12 21.500 8.500 12h7z"/></svg>' });

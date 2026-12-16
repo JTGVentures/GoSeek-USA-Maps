@@ -233,11 +233,11 @@ function createWindow() {
   win.loadURL('om://app/index.html');
 }
 
-// The how-to guide opens in its own window. It is a file inside the app, so it works with no internet.
+// The guide (GoSeek Map Guide) opens in its own window. It is a file inside the app, so it works with no internet.
 let guideWin = null;
 function openGuide() {
   if (guideWin && !guideWin.isDestroyed()) { guideWin.focus(); return; }
-  guideWin = new BrowserWindow({ width: 1040, height: 820, minWidth: 520, minHeight: 400, title: 'How to use GoSeek Offline Maps', backgroundColor: '#12151b', icon: path.join(ASSETS, 'icon.png'), parent: undefined, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false } });
+  guideWin = new BrowserWindow({ width: 1040, height: 820, minWidth: 520, minHeight: 400, title: 'GoSeek Map Guide', backgroundColor: '#12151b', icon: path.join(ASSETS, 'icon.png'), parent: undefined, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false } });
   guideWin.setMenuBarVisibility(false);
   guideWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   guideWin.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('om://app/guide.html')) e.preventDefault(); });
@@ -248,7 +248,7 @@ function openGuide() {
 function handlers() {
   const h = (channel, fn) => ipcMain.handle(channel, async (_e, ...args) => fn(...args));
 
-  h('app:info', () => ({ guideOnDesktop: ['How to use GoSeek Offline Maps.lnk', 'How to use GoSeek Offline Maps.html'].some((f) => { try { return fs.existsSync(path.join(app.getPath('desktop'), f)); } catch { return false; } }), version: app.getVersion(), dataDir: store.dataDir, defaultDataDir: defaultDataDir(), dataDirLocked: !!process.env.OFFLINE_MAPS_DATA, platform: process.platform, dark: nativeTheme.shouldUseDarkColors, blockedRequests }));
+  h('app:info', () => ({ guideOnDesktop: ['GoSeek Map Guide.lnk', 'GoSeek Map Guide.html', 'How to use GoSeek Offline Maps.lnk', 'How to use GoSeek Offline Maps.html'].some((f) => { try { return fs.existsSync(path.join(app.getPath('desktop'), f)); } catch { return false; } }), version: app.getVersion(), dataDir: store.dataDir, defaultDataDir: defaultDataDir(), dataDirLocked: !!process.env.OFFLINE_MAPS_DATA, platform: process.platform, dark: nativeTheme.shouldUseDarkColors, blockedRequests }));
   h('settings:all', () => store.getSettings());
   h('settings:set', (key, value) => store.setSetting(key, value));
   h('theme:set', (mode) => { nativeTheme.themeSource = mode === 'auto' ? 'system' : mode === 'light' ? 'light' : 'dark'; store.setSetting('theme', mode); return nativeTheme.shouldUseDarkColors; });
@@ -380,7 +380,7 @@ function handlers() {
   h('guide:open', () => { openGuide(); return true; });
   h('guide:toDesktop', async () => {
     const src = path.join(DIST, 'guide.html');
-    const dest = path.join(app.getPath('desktop'), 'How to use GoSeek Offline Maps.html');
+    const dest = path.join(app.getPath('desktop'), 'GoSeek Map Guide.html');
     await fs.promises.copyFile(src, dest);
     return dest;
   });

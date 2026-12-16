@@ -286,7 +286,7 @@ PAGES['index'] = dict(
       </div>
       <div class="trio">
         <div><b>{icon('bolt')}</b><h3>Nothing waits on a server</h3><p>The map, search and directions all run on your own computer, so they answer right away.</p></div>
-        <div><b>{icon('pin')}</b><h3>Every button explains itself</h3><p>Rest the mouse on anything and a short tip says what it does. A how-to guide with pictures is built in.</p></div>
+        <div><b>{icon('pin')}</b><h3>Every button explains itself</h3><p>Rest the mouse on anything and a short tip says what it does. The GoSeek Map Guide, with pictures and a quick start, is built in.</p></div>
         <div><b>{icon('refresh')}</b><h3>Set up once</h3><p>Pick your maps, let them download, and you are done. Pause and resume any time. Update with one button when you choose.</p></div>
       </div>
     </div>
@@ -385,7 +385,7 @@ PAGES['gps'] = dict(
                  'Standard GPS text (NMEA) over USB, which is what the app reads',
                  'A status light: steady while searching, flashing once it has a position',
                  'Windows 10 and 11, with a driver from the maker') + '''
-        <p>Our own test of this receiver with GoSeek Offline Maps is under way. The result will be posted here, and the how-to guide inside the app has the setup steps.</p>
+        <p>Our own test of this receiver with GoSeek Offline Maps is under way. The result will be posted here, and the GoSeek Map Guide inside the app has the setup steps.</p>
         <p class="fine">GoSeek is not connected with GlobalSat. BU-353N5 is a product of GlobalSat WorldCom Corporation. The pictures at the top of this page show the planned GoSeek design, not this receiver.</p>
       </div>
     </div>

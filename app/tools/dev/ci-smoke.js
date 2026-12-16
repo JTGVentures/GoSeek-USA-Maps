@@ -95,7 +95,7 @@ module.exports = async (t) => {
     await t.mapClick(-104, 39, 'right'); await t.mapClick(-100, 38.5, 'right'); await t.sleep(300);
     check('a second right-click straight after the first still opens the menu', await t.js(`!document.querySelector('#context-menu').hidden`));
     await t.js(`document.querySelector('#context-menu').hidden = true; 1`);
-    check('the how-to guide is built in', (await t.js(`fetch('./guide.html').then(r => r.text()).then(x => x.includes('How to use GoSeek Offline Maps'))`)) === true);
+    check('the guide is built in, under its name and with a quick start', (await t.js(`fetch('./guide.html').then(r => r.text()).then(x => x.includes('<title>GoSeek Map Guide</title>') && x.includes('id="quick"'))`)) === true);
     // location: the lock, then the real call to Windows (a test machine usually has location off, which is a valid answer)
     check('location is locked before setup', (await t.js(`window.om.call('location:get')`)).reason === 'locked');
     const secret = crypto.randomBytes(9).toString('base64');

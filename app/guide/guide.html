@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>How to use GoSeek Offline Maps</title>
+<title>GoSeek Map Guide</title>
 <style>
   :root { --bg: #f6f7f9; --card: #ffffff; --ink: #16202e; --ink2: #4c5a6e; --line: #dde2ea; --accent: #2f6fe8; --soft: #e9f0ff; --ok: #1c9954; --warn: #a15c00; --warnbg: #fff4dd; }
   @media (prefers-color-scheme: dark) { :root { --bg: #12151b; --card: #1b2029; --ink: #eef1f6; --ink2: #a9b3c3; --line: #2c3442; --accent: #6ea0ff; --soft: #1d2a44; --ok: #4cc98a; --warn: #f2c26b; --warnbg: #33290f; } }
@@ -32,6 +32,9 @@
   p.small { font-size: 13.5px; color: var(--ink2); }
   kbd { font: 600 13px/1 "Segoe UI", system-ui, sans-serif; padding: 3px 7px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); white-space: nowrap; }
   .tip, .note { border-radius: 12px; padding: 12px 16px; margin: 14px 0; max-width: 66ch; }
+  section.quick { border-color: var(--accent); border-width: 2px; }
+  main a { color: var(--accent); text-underline-offset: 2px; }
+  section.quick ol li { margin-bottom: 8px; }
   .tip { background: var(--soft); }
   .note { background: var(--warnbg); color: var(--ink); }
   .note b { color: var(--warn); }
@@ -48,6 +51,7 @@
 <nav aria-label="Contents">
   <div class="brand"><img src="{{logo}}" alt=""><div><b>GoSeek</b><span>Offline Maps {{version}}</span></div></div>
   <div class="links">
+    <a href="#quick">Quick start</a>
     <a href="#start">Getting started</a>
     <a href="#map">Moving around the map</a>
     <a href="#search">Search and addresses</a>
@@ -64,9 +68,21 @@
   </div>
 </nav>
 <main>
-  <h1>How to use GoSeek Offline Maps</h1>
-  <p class="lead">A map of the United States that lives on your computer and keeps working with no internet. This guide walks through everything the app does. It is a file on your computer too, so you can read it offline or print it.</p>
+  <h1>GoSeek Map Guide</h1>
+  <p class="lead">A map of the United States that lives on your computer and keeps working with no internet. This guide starts with a five-minute quick start, then walks through everything GoSeek Offline Maps does. It is a file on your computer too, so you can read it offline or print it.</p>
 
+  <section id="quick" class="quick">
+    <h2>Quick start</h2>
+    <p>Five steps from a new install to a map that works with no internet. Each step links to the part of this guide with the details.</p>
+    <ol>
+      <li><b>Finish setup and pick your maps.</b> Accept the terms, choose your look and units, then tick the states you want, or the whole country. Leave the app open while they download. <a href="#start">Getting started</a></li>
+      <li><b>Find a place.</b> Type an address, a town, a ZIP code or coordinates in the search box at the top left and pick a result. <a href="#search">Search and addresses</a></li>
+      <li><b>Save it as a pin.</b> Click a spot on the map and press <b>Save</b>. Give it a name, an icon and a note. <a href="#pins">Pins, notes and photos</a></li>
+      <li><b>Get directions.</b> Press <b>Routes</b>, type or click your start and finish, and choose Drive, Bike or Walk. Press <b>Add stop</b> for places in between, then <b>Save route</b>. <a href="#directions">Directions and routes</a></li>
+      <li><b>Go offline.</b> Turn off Wi-Fi. The light at the bottom left of the map says <b>Offline</b> in green, and the map, search, directions and your pins all keep working.</li>
+    </ol>
+    <div class="tip"><b>Good to do next.</b> Print a map or the turn-by-turn steps to keep on paper (<a href="#capture">Capture a picture</a>), copy your data folder to a spare drive (<a href="#data">Your data and backups</a>), and set up Find my location if you have a USB GPS receiver (<a href="#location">Find my location</a>).</div>
+  </section>
   <section id="start">
     <h2>Getting started</h2>
     <p>The first time the app opens, a short setup takes you through six pages:</p>
@@ -270,6 +286,8 @@
       <tr><td>Flashing</td><td>It has a position.</td></tr>
     </table>
     <div class="note"><b>If no receiver is found.</b> Unplug it, plug it back in, wait a few seconds and press <b>Look again</b>. If it is still not found, check Device Manager as in step 2: no COM port there means the driver is missing. A receiver made only for the Windows location sensor, with no COM port, will not work with the app.</div>
+    <div class="note"><b>If the mouse pointer starts jumping around.</b> Windows sometimes mistakes the stream of GPS text for an old serial mouse. Unplug the receiver and the pointer settles. To stop it for good, open <b>Device Manager</b>, find <b>Microsoft Serial BallPoint</b> under <b>Mice and other pointing devices</b> while the receiver is plugged in, right-click it and choose <b>Disable device</b>. Do not uninstall it, or Windows adds it again.</div>
+    <div class="tip"><b>Why some people say a USB receiver does not work on Windows.</b> Windows' own location service, the one that web pages and the Windows Maps app use, does not read a COM port receiver. GoSeek Offline Maps reads the receiver directly, so it does not depend on that service.</div>
     <p class="small">GoSeek is not connected with GlobalSat. BU-353N5 is a product of GlobalSat WorldCom Corporation.</p>
   </section>
 

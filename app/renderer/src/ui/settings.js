@@ -265,7 +265,7 @@ export async function openSettings(startPane = 'maps') {
       h('div', { class: 'brand', style: { marginBottom: '8px' } }, h('img', { src: './app-icon.png', alt: '' }), h('span', { class: 'word' }, 'GoSeek'), h('span', { class: 'product' }, `Offline Maps ${info.version}`)),
       h('p', null, 'An early build from JTG Ventures.'),
       h('div', { class: 'btn-row', style: { marginTop: '4px', marginBottom: '14px' } },
-        h('button', { class: 'btn sm', onClick: () => api('guide:open') }, 'How-to guide'),
+        h('button', { class: 'btn sm', onClick: () => api('guide:open') }, 'GoSeek Map Guide'),
         h('button', { class: 'btn sm', onClick: () => showTerms() }, 'Terms of use'),
         h('button', { class: 'btn sm', onClick: () => { m.close(); app.hooks.runSetup(); } }, 'Run setup again')),
       h('h3', null, 'Credits'),

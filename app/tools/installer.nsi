@@ -17,7 +17,9 @@ Unicode true
 !define APP "GoSeek Offline Maps"
 !define EXE "GoSeek Offline Maps.exe"
 !define COMPANY "JTG Ventures"
-!define GUIDE "How to use GoSeek Offline Maps.html"
+!define GUIDE "GoSeek Map Guide.html"
+; the guide had another name up to 0.3.13: its file and shortcuts are removed on install and uninstall
+!define OLDGUIDE "How to use GoSeek Offline Maps"
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\GoSeekOfflineMaps"
 
 Name "${APP}"
@@ -56,7 +58,7 @@ Page custom DataPage DataPageLeave
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${EXE}"
 !define MUI_FINISHPAGE_RUN_TEXT "Open ${APP}"
 !define MUI_FINISHPAGE_SHOWREADME "$INSTDIR\${GUIDE}"
-!define MUI_FINISHPAGE_SHOWREADME_TEXT "Open the how-to guide"
+!define MUI_FINISHPAGE_SHOWREADME_TEXT "Open the GoSeek Map Guide"
 !define MUI_FINISHPAGE_SHOWREADME_NOTCHECKED
 !insertmacro MUI_PAGE_FINISH
 
@@ -175,7 +177,10 @@ Section "${APP}" SecApp
 
   CreateDirectory "$SMPROGRAMS\${APP}"
   CreateShortcut "$SMPROGRAMS\${APP}\${APP}.lnk" "$INSTDIR\${EXE}"
-  CreateShortcut "$SMPROGRAMS\${APP}\How to use ${APP}.lnk" "$INSTDIR\${GUIDE}"
+  Delete "$SMPROGRAMS\${APP}\${OLDGUIDE}.lnk"
+  Delete "$DESKTOP\${OLDGUIDE}.lnk"
+  Delete "$INSTDIR\${OLDGUIDE}.html"
+  CreateShortcut "$SMPROGRAMS\${APP}\GoSeek Map Guide.lnk" "$INSTDIR\${GUIDE}"
   CreateShortcut "$SMPROGRAMS\${APP}\Uninstall ${APP}.lnk" "$INSTDIR\Uninstall.exe"
 
   WriteRegStr HKCU "${UNKEY}" "DisplayName" "${APP}"
@@ -196,14 +201,14 @@ Section "Desktop shortcut" SecDesk
   CreateShortcut "$DESKTOP\${APP}.lnk" "$INSTDIR\${EXE}"
 SectionEnd
 
-Section "How-to guide on the desktop" SecGuide
-  CreateShortcut "$DESKTOP\How to use ${APP}.lnk" "$INSTDIR\${GUIDE}"
+Section "GoSeek Map Guide on the desktop" SecGuide
+  CreateShortcut "$DESKTOP\GoSeek Map Guide.lnk" "$INSTDIR\${GUIDE}"
 SectionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${SecApp} "The app, with Start menu shortcuts and an uninstaller."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecDesk} "An icon on the desktop that opens the app."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecGuide} "An icon on the desktop that opens the how-to guide. The guide works with no internet."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecGuide} "An icon on the desktop that opens the GoSeek Map Guide. The guide works with no internet."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 ; ---- uninstall ----
@@ -239,7 +244,8 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\${APP}\*.lnk"
   RMDir "$SMPROGRAMS\${APP}"
   Delete "$DESKTOP\${APP}.lnk"
-  Delete "$DESKTOP\How to use ${APP}.lnk"
+  Delete "$DESKTOP\GoSeek Map Guide.lnk"
+  Delete "$DESKTOP\${OLDGUIDE}.lnk"
   DeleteRegKey HKCU "${UNKEY}"
   ${If} $WipeData == ${BST_CHECKED}
     ; only what the app made inside the data folder
@@ -254,6 +260,7 @@ Section "Uninstall"
     RMDir /r "$DataDir\maps"
     RMDir "$DataDir"
     Delete "$DESKTOP\${GUIDE}"
+    Delete "$DESKTOP\${OLDGUIDE}.html"
     RMDir /r "$APPDATA\${APP}"
   ${EndIf}
 SectionEnd

@@ -24,9 +24,9 @@ That means none of the following:
 
 Read the change and ask whether a stranger could learn anything about a real person from it. If so, take it out. If a personal detail is found in a file that is already committed, tell the owner right away, because removing it from the history takes extra steps.
 
-## The how-to guide ships current with every release
+## The guide ships current with every release
 
-The guide (`app/guide/guide.html` and the pictures in `app/guide/img`) is part of the product. Before every release:
+The guide, named GoSeek Map Guide (`app/guide/guide.html` and the pictures in `app/guide/img`) is part of the product. Before every release:
 
 - Read the guide against everything that changed since the last release. Every button name, menu item and step it mentions must match the app as it is now, and every new feature a person can see must be in it.
 - Retake any picture that shows a screen that changed. A picture of an old screen counts as out of date even when the words are right.
