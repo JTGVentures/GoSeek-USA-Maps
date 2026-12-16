@@ -231,6 +231,7 @@ a.more { display: inline-block; margin-top: 20px; font-weight: 600; }
 .compare td { color: #fff; } .compare td:last-child { color: rgba(255, 255, 255, .72); }
 .notice { background: var(--tint); border: 1px solid rgba(74, 125, 255, .22); border-radius: 20px; padding: 30px 32px; }
 .notice h2 { font-size: 24px; } .notice p { color: var(--ink-2); } .notice p + p { margin-top: 12px; }
+.notice h3 { font-size: 18px; margin: 22px 0 8px; } .notice ul { margin: 10px 0 14px; } .notice .fine { margin-top: 14px; }
 
 /* ---------- checkout ---------- */
 .checkout { padding-top: 40px; }

@@ -376,10 +376,17 @@ PAGES['gps'] = dict(
 
   <section class="band white">
     <div class="wrap narrow">
-      <div class="notice">
-        <h2>What we can tell you today</h2>
-        <p>The pictures on this page show the planned design. The final hardware, its price and its full specifications will be posted here before it goes on sale.</p>
-        <p>You do not have to wait to use location. The app already works with a standard USB GPS receiver, the kind that sends GPS text (called NMEA) through a COM port, which is how most USB GPS sticks work.</p>
+      <div class="notice" id="today">
+        <h2>Use location today</h2>
+        <p>You do not have to wait for the GoSeek receiver. The app already works with a standard USB GPS receiver, the kind that Windows shows as a COM port and that sends GPS text (called NMEA). Most USB GPS receivers work this way.</p>
+        <h3>The receiver we are testing with</h3>
+        <p><b>GlobalSat BU-353N5.</b> A USB GPS receiver on a cable, with a magnetic base. Its maker lists:</p>
+        ''' + ul('GPS, GLONASS, Galileo and BeiDou satellites',
+                 'Standard GPS text (NMEA) over USB, which is what the app reads',
+                 'A status light: steady while searching, flashing once it has a position',
+                 'Windows 10 and 11, with a driver from the maker') + '''
+        <p>Our own test of this receiver with GoSeek Offline Maps is under way. The result will be posted here, and the how-to guide inside the app has the setup steps.</p>
+        <p class="fine">GoSeek is not connected with GlobalSat. BU-353N5 is a product of GlobalSat WorldCom Corporation. The pictures at the top of this page show the planned GoSeek design, not this receiver.</p>
       </div>
     </div>
   </section>
@@ -387,7 +394,8 @@ PAGES['gps'] = dict(
         ('When can I buy it?', 'It is in development. This page will show the price and turn on checkout when it is ready to ship.'),
         ('Do I need it to use GoSeek Offline Maps?', 'No. Maps, search, directions, routes and printing all work without it. The receiver only adds your own position on the map.'),
         ('Can the receiver be used to track me?', 'A GPS receiver only listens to satellites. It has no way to send your position anywhere. The app shows the position on the map and does not save it.'),
-        ('Will my own USB GPS receiver work?', 'Most do. The app reads standard GPS text (NMEA) from a COM port and finds the receiver by itself.'),
+        ('Will my own USB GPS receiver work?', 'Most do. The app reads standard GPS text (NMEA) from a COM port and finds the receiver by itself. A receiver made only for the Windows location sensor, with no COM port, will not work.'),
+        ('Which receiver can I use right now?', 'We are testing with the GlobalSat BU-353N5, a USB receiver sold by GPS dealers. Our test is not finished yet, so treat it as expected to work, not confirmed. The result will be posted on this page.'),
         ('Does it work on a Mac or a phone?', 'The app is for Windows 10 and 11 today, so that is where the receiver is supported.')) + DOWNLOAD_BAND)
 
 # ---------------------------------------------------------------- checkout
@@ -557,7 +565,7 @@ PAGES['security'] = dict(
         <li>Maps get older until you update them. New roads appear after you press Update maps.</li>
         <li>Wi-Fi location needs the internet. A USB GPS receiver does not.</li>
         <li>The app does not encrypt your saved data. Turn on the drive encryption that comes with Windows to protect a lost or stolen laptop.</li>
-        <li>The GoSeek GPS receiver is still in development. Until it ships, the app works with a standard USB GPS receiver.</li>
+        <li>The GoSeek GPS receiver is still in development. Until it ships, the app works with a standard USB GPS receiver. <a href="gps#today">See the one we are testing with</a></li>
       </ul>
     </div>
   </section>

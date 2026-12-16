@@ -29,6 +29,7 @@
   figure { margin: 18px 0 8px; }
   figure img { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); display: block; }
   figcaption { font-size: 14px; color: var(--ink2); margin-top: 6px; }
+  p.small { font-size: 13.5px; color: var(--ink2); }
   kbd { font: 600 13px/1 "Segoe UI", system-ui, sans-serif; padding: 3px 7px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); white-space: nowrap; }
   .tip, .note { border-radius: 12px; padding: 12px 16px; margin: 14px 0; max-width: 66ch; }
   .tip { background: var(--soft); }
@@ -253,7 +254,23 @@
       <li>Forgot the password? Press the location button, choose <b>Forgot password</b>, type the recovery code and set a new password. You get a new code and the old one stops working.</li>
       <li>To remove the password and code from this computer, go to <b>Settings, Privacy, Remove location</b>.</li>
     </ul>
-    <div class="note"><b>About USB receivers.</b> Most USB GPS receivers send standard GPS text (called NMEA) through a COM port, and the app finds the port by itself. If the box says no receiver was found, unplug it, plug it back in, wait a few seconds and press <b>Look again</b>. Some receivers need a driver from their maker before Windows shows the port.</div>
+    <h3>Setting up a USB GPS receiver</h3>
+    <p>The app works with a USB GPS receiver that Windows shows as a COM port and that sends standard GPS text (called NMEA). Most USB GPS receivers do. The receiver we are testing the app with is the <b>GlobalSat BU-353N5</b>, a puck on a USB cable with a magnetic base. Until that test is finished, treat it as expected to work, not confirmed.</p>
+    <ol>
+      <li><b>Install its driver if it needs one.</b> Plug the receiver in. If Windows does not set it up by itself, install the USB driver from the receiver's maker. This is the one step that may need the internet, so do it before you need the receiver.</li>
+      <li><b>Check that Windows sees it.</b> Right-click the Start button, open <b>Device Manager</b> and look under <b>Ports (COM &amp; LPT)</b>. The receiver should be listed with a COM number. You do not need to remember the number; the app finds it.</li>
+      <li><b>Give it a view of the sky.</b> Put the receiver by a window, on the dashboard or on the car roof. It will not get a fix deep inside a building.</li>
+      <li><b>Turn on location in the app.</b> Press the location button, choose <b>USB GPS receiver</b>, pick how long, type your location password and press <b>Turn on</b>.</li>
+      <li><b>Wait for the first fix.</b> It can take a minute or two the first time. The box on the map then shows the number of satellites and your speed, and the blue dot follows you.</li>
+    </ol>
+    <table>
+      <tr><th>Light on the BU-353N5</th><th>What its maker says it means</th></tr>
+      <tr><td>Off</td><td>The receiver has no power.</td></tr>
+      <tr><td>On and steady</td><td>It is searching for satellites.</td></tr>
+      <tr><td>Flashing</td><td>It has a position.</td></tr>
+    </table>
+    <div class="note"><b>If no receiver is found.</b> Unplug it, plug it back in, wait a few seconds and press <b>Look again</b>. If it is still not found, check Device Manager as in step 2: no COM port there means the driver is missing. A receiver made only for the Windows location sensor, with no COM port, will not work with the app.</div>
+    <p class="small">GoSeek is not connected with GlobalSat. BU-353N5 is a product of GlobalSat WorldCom Corporation.</p>
   </section>
 
   <section id="data">
