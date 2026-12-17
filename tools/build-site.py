@@ -259,7 +259,7 @@ PAGES['index'] = dict(
         <div>
           <p class="tag" data-receiver-status>Coming soon</p>
           <h3>The GoSeek GPS receiver</h3>
-          <p>A USB GPS receiver for GoSeek Offline Maps, as a pocket stick or a puck on a cable. Plug it in, turn location on, and the dot appears on the map with no internet at all.</p>
+          <p>A USB GPS receiver for GoSeek Offline Maps, as a puck on a cable or a pocket stick. Plug it in, turn location on, and the dot appears on the map with no internet at all.</p>
           <div class="cta-row">
             <a class="btn onblue" href="gps">{icon('cart')}Shop the receiver</a>
             <a class="btn line" href="gps#how">How it works</a>
@@ -301,15 +301,15 @@ PAGES['index'] = dict(
 # ---------------------------------------------------------------- GPS receiver (shop page)
 PAGES['gps'] = dict(
     title='GoSeek GPS receiver | GoSeek Offline Maps',
-    desc='A USB GPS receiver for GoSeek Offline Maps, as a pocket stick or a puck on a USB cable. Plug it in, turn location on, and see your position on the map with no internet.',
+    desc='A USB GPS receiver for GoSeek Offline Maps, as a puck on a USB cable or a pocket stick. Plug it in, turn location on, and see your position on the map with no internet.',
     body=f'''
   <section class="shop">
     <div class="wrap shop-in">
       <div class="gallery" data-gallery>
-        <figure class="stage"><img data-stage src="img/receiver-front.webp" width="1600" height="1200" alt="Design preview of the GoSeek GPS receiver as a USB stick, dark blue with the GoSeek shield and name on it."></figure>
+        <figure class="stage"><img data-stage src="img/receiver-puck.webp" width="1600" height="1200" alt="Design preview of the GoSeek GPS receiver as a round puck on a USB cable, dark blue with the GoSeek shield and name on it."></figure>
         <div class="thumbs">
-          <button type="button" aria-pressed="true" data-for="stick" data-src="img/receiver-front.webp" data-alt="Design preview of the GoSeek GPS receiver as a USB stick, dark blue with the GoSeek shield and name on it."><img src="img/receiver-front.webp" width="1600" height="1200" alt="The USB stick"></button>
-          <button type="button" aria-pressed="false" data-for="puck" data-src="img/receiver-puck.webp" data-alt="Design preview of the GoSeek GPS receiver as a round puck on a USB cable, dark blue with the GoSeek shield and name on it."><img loading="lazy" src="img/receiver-puck.webp" width="1600" height="1200" alt="The puck on a cable"></button>
+          <button type="button" aria-pressed="true" data-for="puck" data-src="img/receiver-puck.webp" data-alt="Design preview of the GoSeek GPS receiver as a round puck on a USB cable, dark blue with the GoSeek shield and name on it."><img src="img/receiver-puck.webp" width="1600" height="1200" alt="The puck on a cable"></button>
+          <button type="button" aria-pressed="false" data-for="stick" data-src="img/receiver-front.webp" data-alt="Design preview of the GoSeek GPS receiver as a USB stick, dark blue with the GoSeek shield and name on it."><img loading="lazy" src="img/receiver-front.webp" width="1600" height="1200" alt="The USB stick"></button>
           <button type="button" aria-pressed="false" data-src="img/receiver-pair.webp" data-alt="Design preview of the two GoSeek GPS receiver styles side by side: a USB stick, and a round puck on a USB cable."><img loading="lazy" src="img/receiver-pair.webp" width="1600" height="1200" alt="Both styles side by side"></button>
           <button type="button" aria-pressed="false" data-src="img/receiver-laptop.webp" data-alt="A laptop showing GoSeek Offline Maps with a blue location dot, and the GoSeek GPS receiver beside it."><img loading="lazy" src="img/receiver-laptop.webp" width="1600" height="1200" alt="The receiver beside a laptop running the app"></button>
           <button type="button" aria-pressed="false" data-src="img/receiver-box.webp" data-alt="Design preview of the GoSeek GPS receiver box next to the receiver."><img loading="lazy" src="img/receiver-box.webp" width="1600" height="1200" alt="The box"></button>
@@ -329,8 +329,8 @@ PAGES['gps'] = dict(
             'Shows your speed and the number of satellites as you move')}
         <div class="styles" data-styles role="group" aria-label="Choose your style">
           <p class="styles-h">Choose your style</p>
-          <button type="button" data-style="stick" aria-pressed="true"><img src="img/receiver-front.webp" width="1600" height="1200" alt=""><span><b>USB stick</b><small>Plugs straight into a USB port</small></span></button>
-          <button type="button" data-style="puck" aria-pressed="false"><img loading="lazy" src="img/receiver-puck.webp" width="1600" height="1200" alt=""><span><b>Puck on a cable</b><small>On a USB cable. Sits where it can see the sky</small></span></button>
+          <button type="button" data-style="puck" aria-pressed="true"><img src="img/receiver-puck.webp" width="1600" height="1200" alt=""><span><b>Puck on a cable</b><small>On a USB cable. Sits where it can see the sky</small></span></button>
+          <button type="button" data-style="stick" aria-pressed="false"><img loading="lazy" src="img/receiver-front.webp" width="1600" height="1200" alt=""><span><b>USB stick</b><small>Plugs straight into a USB port</small></span></button>
         </div>
         <div class="buy-row">
           <div class="qty" data-qty><button type="button" data-step="-1" aria-label="One fewer">{icon('minus')}</button><input type="text" inputmode="numeric" value="1" aria-label="Quantity"><button type="button" data-step="1" aria-label="One more">{icon('plus')}</button></div>
@@ -399,7 +399,7 @@ PAGES['gps'] = dict(
   </section>
 ''' + faq('Questions about the receiver',
         ('When can I buy it?', 'It is in development. This page will show the price and turn on checkout when it is ready to ship.'),
-        ('What is the difference between the stick and the puck?', 'They do the same job in the app. The stick plugs straight into a USB port. The puck is on a USB cable, so it can sit where it has a clear view of the sky, such as by a window. Both are design previews, and the final hardware has not been chosen.'),
+        ('What is the difference between the puck and the stick?', 'They do the same job in the app. The puck is on a USB cable, so it can sit where it has a clear view of the sky, such as by a window. The stick plugs straight into a USB port. Both are design previews, and the final hardware has not been chosen.'),
         ('Do I need it to use GoSeek Offline Maps?', 'No. Maps, search, directions, routes and printing all work without it. The receiver only adds your own position on the map.'),
         ('Can the receiver be used to track me?', 'A GPS receiver only listens to satellites. It has no way to send your position anywhere. The app shows the position on the map and does not save it.'),
         ('Will my own USB GPS receiver work?', 'Most do. The app reads standard GPS text (NMEA) from a COM port and finds the receiver by itself. A receiver made only for the Windows location sensor, with no COM port, will not work.'),
@@ -425,8 +425,8 @@ PAGES['checkout'] = dict(
         <div class="co-main">
           <h2>Your order</h2>
           <div class="line-item" data-line>
-            <img data-line-img src="img/receiver-front.webp" width="1600" height="1200" alt="">
-            <div class="li-txt"><h3>GoSeek GPS receiver</h3><p data-line-style>USB stick</p><a class="link" href="gps">Change style</a><button type="button" class="link" data-remove>Remove</button></div>
+            <img data-line-img src="img/receiver-puck.webp" width="1600" height="1200" alt="">
+            <div class="li-txt"><h3>GoSeek GPS receiver</h3><p data-line-style>Puck on a cable, USB</p><a class="link" href="gps">Change style</a><button type="button" class="link" data-remove>Remove</button></div>
             <div class="qty" data-qty><button type="button" data-step="-1" aria-label="One fewer">{icon('minus')}</button><input type="text" inputmode="numeric" value="1" aria-label="Quantity"><button type="button" data-step="1" aria-label="One more">{icon('plus')}</button></div>
             <div class="li-price" data-line-total></div>
           </div>

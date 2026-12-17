@@ -35,7 +35,7 @@
     badge();
   };
   // Which style of receiver was picked: the stick or the puck on a cable.
-  var STYLE_KEY = 'goseek-cart-style'; var STYLES = { stick: ['USB stick', 'img/receiver-front.webp'], puck: ['Puck on a cable, USB', 'img/receiver-puck.webp'] }; var styleMemory = 'stick';
+  var STYLE_KEY = 'goseek-cart-style'; var STYLES = { puck: ['Puck on a cable, USB', 'img/receiver-puck.webp'], stick: ['USB stick', 'img/receiver-front.webp'] }; var styleMemory = 'puck';
   var getStyle = function () { try { var v = window.localStorage.getItem(STYLE_KEY); return STYLES[v] ? v : styleMemory; } catch (e) { return styleMemory; } };
   var setStyle = function (v) { if (!STYLES[v]) return; styleMemory = v; try { window.localStorage.setItem(STYLE_KEY, v); } catch (e) { /* kept in memory for this page */ } };
   var badge = function () { var q = getQty(); $$('[data-cart-count]').forEach(function (b) { b.textContent = q; b.hidden = !q; }); };
@@ -69,7 +69,7 @@
       if (show && thumb) showThumb(thumb);
     };
     $$('button', styles).forEach(function (b) { b.addEventListener('click', function () { choose(b.getAttribute('data-style'), true); }); });
-    choose(getStyle(), getStyle() !== 'stick');
+    choose(getStyle(), getStyle() !== 'puck');
   }
   var add = $('[data-add]');
   if (add) {
