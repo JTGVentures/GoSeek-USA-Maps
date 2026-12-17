@@ -34,6 +34,10 @@
     try { if (n) window.localStorage.setItem(KEY, String(n)); else window.localStorage.removeItem(KEY); } catch (e) { /* kept in memory for this page */ }
     badge();
   };
+  // Which style of receiver was picked: the stick or the puck on a cable.
+  var STYLE_KEY = 'goseek-cart-style'; var STYLES = { stick: ['USB stick', 'img/receiver-front.webp'], puck: ['Puck on a cable, USB-C', 'img/receiver-puck.webp'] }; var styleMemory = 'stick';
+  var getStyle = function () { try { var v = window.localStorage.getItem(STYLE_KEY); return STYLES[v] ? v : styleMemory; } catch (e) { return styleMemory; } };
+  var setStyle = function (v) { if (!STYLES[v]) return; styleMemory = v; try { window.localStorage.setItem(STYLE_KEY, v); } catch (e) { /* kept in memory for this page */ } };
   var badge = function () { var q = getQty(); $$('[data-cart-count]').forEach(function (b) { b.textContent = q; b.hidden = !q; }); };
   badge();
 
@@ -49,14 +53,23 @@
 
   // ---- shop page: pictures and Add to cart ----
   var gallery = $('[data-gallery]');
-  if (gallery) {
+  var showThumb = function (b) {
     var stage = $('[data-stage]', gallery);
-    $$('.thumbs button', gallery).forEach(function (b) {
-      b.addEventListener('click', function () {
-        stage.src = b.getAttribute('data-src'); stage.alt = b.getAttribute('data-alt');
-        $$('.thumbs button', gallery).forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
-      });
-    });
+    stage.src = b.getAttribute('data-src'); stage.alt = b.getAttribute('data-alt');
+    $$('.thumbs button', gallery).forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+  };
+  if (gallery) $$('.thumbs button', gallery).forEach(function (b) { b.addEventListener('click', function () { showThumb(b); }); });
+  // The two styles of receiver. The choice is kept with the cart and shows that style's picture.
+  var styles = $('[data-styles]');
+  if (styles) {
+    var choose = function (name, show) {
+      setStyle(name);
+      $$('button', styles).forEach(function (o) { o.setAttribute('aria-pressed', String(o.getAttribute('data-style') === name)); });
+      var thumb = gallery && $('.thumbs button[data-for="' + name + '"]', gallery);
+      if (show && thumb) showThumb(thumb);
+    };
+    $$('button', styles).forEach(function (b) { b.addEventListener('click', function () { choose(b.getAttribute('data-style'), true); }); });
+    choose(getStyle(), getStyle() !== 'stick');
   }
   var add = $('[data-add]');
   if (add) {
@@ -71,6 +84,7 @@
     var draw = function () {
       var q = getQty();
       line.hidden = !q; empty.hidden = !!q;
+      var st = STYLES[getStyle()]; $('[data-line-style]', co).textContent = st[0]; $('[data-line-img]', co).src = st[1];
       $('[data-count]', co).textContent = q;
       var total = hasPrice && q ? money(price * q) : (q ? 'Announced at launch' : money(0));
       $('[data-line-total]', co).textContent = hasPrice ? money(price * q) : '';

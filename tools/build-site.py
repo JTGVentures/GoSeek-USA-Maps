@@ -255,11 +255,11 @@ PAGES['index'] = dict(
       </div>
 
       <div class="promo">
-        <img loading="lazy" src="img/receiver-front.webp" width="1600" height="1200" alt="Design preview of the GoSeek GPS receiver, a dark blue USB stick with the GoSeek shield and name on it.">
+        <img loading="lazy" src="img/receiver-pair.webp" width="1600" height="1200" alt="Design preview of the two GoSeek GPS receiver styles side by side: a USB stick, and a round puck on a cable with a USB-C plug.">
         <div>
           <p class="tag" data-receiver-status>Coming soon</p>
           <h3>The GoSeek GPS receiver</h3>
-          <p>A USB GPS stick for GoSeek Offline Maps. Plug it in, turn location on, and the dot appears on the map with no internet at all.</p>
+          <p>A USB GPS receiver for GoSeek Offline Maps, as a pocket stick or a puck on a cable. Plug it in, turn location on, and the dot appears on the map with no internet at all.</p>
           <div class="cta-row">
             <a class="btn onblue" href="gps">{icon('cart')}Shop the receiver</a>
             <a class="btn line" href="gps#how">How it works</a>
@@ -301,30 +301,37 @@ PAGES['index'] = dict(
 # ---------------------------------------------------------------- GPS receiver (shop page)
 PAGES['gps'] = dict(
     title='GoSeek GPS receiver | GoSeek Offline Maps',
-    desc='A USB GPS stick for GoSeek Offline Maps. Plug it in, turn location on, and see your position on the map with no internet.',
+    desc='A USB GPS receiver for GoSeek Offline Maps, as a pocket stick or a puck on a cable with a USB-C plug. Plug it in, turn location on, and see your position on the map with no internet.',
     body=f'''
   <section class="shop">
     <div class="wrap shop-in">
       <div class="gallery" data-gallery>
-        <figure class="stage"><img data-stage src="img/receiver-front.webp" width="1600" height="1200" alt="Design preview of the GoSeek GPS receiver, a dark blue USB stick with the GoSeek shield and name on it."></figure>
+        <figure class="stage"><img data-stage src="img/receiver-front.webp" width="1600" height="1200" alt="Design preview of the GoSeek GPS receiver as a USB stick, dark blue with the GoSeek shield and name on it."></figure>
         <div class="thumbs">
-          <button type="button" aria-pressed="true" data-src="img/receiver-front.webp" data-alt="Design preview of the GoSeek GPS receiver, a dark blue USB stick with the GoSeek shield and name on it."><img src="img/receiver-front.webp" width="1600" height="1200" alt="The receiver"></button>
+          <button type="button" aria-pressed="true" data-for="stick" data-src="img/receiver-front.webp" data-alt="Design preview of the GoSeek GPS receiver as a USB stick, dark blue with the GoSeek shield and name on it."><img src="img/receiver-front.webp" width="1600" height="1200" alt="The USB stick"></button>
+          <button type="button" aria-pressed="false" data-for="puck" data-src="img/receiver-puck.webp" data-alt="Design preview of the GoSeek GPS receiver as a round puck on a cable with a USB-C plug, dark blue with the GoSeek shield and name on it."><img loading="lazy" src="img/receiver-puck.webp" width="1600" height="1200" alt="The puck on a cable"></button>
+          <button type="button" aria-pressed="false" data-src="img/receiver-pair.webp" data-alt="Design preview of the two GoSeek GPS receiver styles side by side: a USB stick, and a round puck on a cable with a USB-C plug."><img loading="lazy" src="img/receiver-pair.webp" width="1600" height="1200" alt="Both styles side by side"></button>
           <button type="button" aria-pressed="false" data-src="img/receiver-laptop.webp" data-alt="A laptop showing GoSeek Offline Maps with a blue location dot, and the GoSeek GPS receiver beside it."><img loading="lazy" src="img/receiver-laptop.webp" width="1600" height="1200" alt="The receiver beside a laptop running the app"></button>
           <button type="button" aria-pressed="false" data-src="img/receiver-box.webp" data-alt="Design preview of the GoSeek GPS receiver box next to the receiver."><img loading="lazy" src="img/receiver-box.webp" width="1600" height="1200" alt="The box"></button>
           <button type="button" aria-pressed="false" data-src="img/location.webp" data-alt="GoSeek Offline Maps with location on from a USB GPS receiver, showing nine satellites and the speed."><img loading="lazy" src="img/location.webp" width="1600" height="1000" alt="The app with location on from a USB GPS receiver"></button>
         </div>
-        <p class="fine">Design preview. The finished receiver may look different.</p>
+        <p class="fine">Design previews. The finished receivers may look different.</p>
       </div>
 
       <div class="buy">
         <p class="tag light" data-receiver-status>Coming soon</p>
         <h1>GoSeek GPS receiver</h1>
-        <p class="lead">A USB GPS stick for GoSeek Offline Maps. Plug it in, turn location on, and your position appears on the map with no internet at all.</p>
+        <p class="lead">A USB GPS receiver for GoSeek Offline Maps, in two styles. Plug it in, turn location on, and your position appears on the map with no internet at all.</p>
         <p class="price" data-price>Price announced at launch</p>
         {ul('Works with no internet and no cell signal',
             'Only listens to satellites. Nothing is sent anywhere',
             'Still locked behind your location password, and still turns itself off',
             'Shows your speed and the number of satellites as you move')}
+        <div class="styles" data-styles role="group" aria-label="Choose your style">
+          <p class="styles-h">Choose your style</p>
+          <button type="button" data-style="stick" aria-pressed="true"><img src="img/receiver-front.webp" width="1600" height="1200" alt=""><span><b>USB stick</b><small>Plugs straight into a USB port</small></span></button>
+          <button type="button" data-style="puck" aria-pressed="false"><img loading="lazy" src="img/receiver-puck.webp" width="1600" height="1200" alt=""><span><b>Puck on a cable</b><small>USB-C plug. Sits where it can see the sky</small></span></button>
+        </div>
         <div class="buy-row">
           <div class="qty" data-qty><button type="button" data-step="-1" aria-label="One fewer">{icon('minus')}</button><input type="text" inputmode="numeric" value="1" aria-label="Quantity"><button type="button" data-step="1" aria-label="One more">{icon('plus')}</button></div>
           <button type="button" class="btn big" data-add>{icon('cart')}Add to cart</button>
@@ -359,7 +366,7 @@ PAGES['gps'] = dict(
         anchor='in-app') + '''
   <section class="band navy">
     <div class="wrap">
-      <div class="sec-head"><h2>Why a GPS stick, when Wi-Fi can find you?</h2><p class="sec-sub">Both work in the app, and you choose each time. They are not the same.</p></div>
+      <div class="sec-head"><h2>Why a GPS receiver, when Wi-Fi can find you?</h2><p class="sec-sub">Both work in the app, and you choose each time. They are not the same.</p></div>
       <div class="compare">
         <table>
           <thead><tr><th></th><th>USB GPS receiver</th><th>Wi-Fi location</th></tr></thead>
@@ -386,12 +393,13 @@ PAGES['gps'] = dict(
                  'A status light: steady while searching, flashing once it has a position',
                  'Windows 10 and 11, with a driver from the maker') + '''
         <p>Our own test of this receiver with GoSeek Offline Maps is under way. The result will be posted here, and the GoSeek Map Guide inside the app has the setup steps.</p>
-        <p class="fine">GoSeek is not connected with GlobalSat. BU-353N5 is a product of GlobalSat WorldCom Corporation. The pictures at the top of this page show the planned GoSeek design, not this receiver.</p>
+        <p class="fine">GoSeek is not connected with GlobalSat. BU-353N5 is a product of GlobalSat WorldCom Corporation. The pictures at the top of this page show the planned GoSeek designs, not this receiver.</p>
       </div>
     </div>
   </section>
 ''' + faq('Questions about the receiver',
         ('When can I buy it?', 'It is in development. This page will show the price and turn on checkout when it is ready to ship.'),
+        ('What is the difference between the stick and the puck?', 'They do the same job in the app. The stick plugs straight into a USB port. The puck is on a cable with a USB-C plug, so it can sit where it has a clear view of the sky, such as by a window. Both are design previews, and the final hardware has not been chosen.'),
         ('Do I need it to use GoSeek Offline Maps?', 'No. Maps, search, directions, routes and printing all work without it. The receiver only adds your own position on the map.'),
         ('Can the receiver be used to track me?', 'A GPS receiver only listens to satellites. It has no way to send your position anywhere. The app shows the position on the map and does not save it.'),
         ('Will my own USB GPS receiver work?', 'Most do. The app reads standard GPS text (NMEA) from a COM port and finds the receiver by itself. A receiver made only for the Windows location sensor, with no COM port, will not work.'),
@@ -417,8 +425,8 @@ PAGES['checkout'] = dict(
         <div class="co-main">
           <h2>Your order</h2>
           <div class="line-item" data-line>
-            <img src="img/receiver-front.webp" width="1600" height="1200" alt="">
-            <div class="li-txt"><h3>GoSeek GPS receiver</h3><p>USB GPS stick for GoSeek Offline Maps</p><button type="button" class="link" data-remove>Remove</button></div>
+            <img data-line-img src="img/receiver-front.webp" width="1600" height="1200" alt="">
+            <div class="li-txt"><h3>GoSeek GPS receiver</h3><p data-line-style>USB stick</p><a class="link" href="gps">Change style</a><button type="button" class="link" data-remove>Remove</button></div>
             <div class="qty" data-qty><button type="button" data-step="-1" aria-label="One fewer">{icon('minus')}</button><input type="text" inputmode="numeric" value="1" aria-label="Quantity"><button type="button" data-step="1" aria-label="One more">{icon('plus')}</button></div>
             <div class="li-price" data-line-total></div>
           </div>
