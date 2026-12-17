@@ -484,7 +484,7 @@ PAGES['security'] = dict(
       </div>
       <ul class="trust"><li>{icon('check')}No account</li><li>{icon('check')}No tracking</li><li>{icon('check')}No internet needed</li><li>{icon('check')}No expiry date</li></ul>''') + show(
         'Two products that make one closed system',
-        '<p class="sec-sub">GoSeek Offline Maps is the map. The GoSeek GPS receiver is your position on it. Together they do what a phone does with a signal, with no signal and with no one else involved.</p>' + ul(
+        '<p class="sec-sub">GoSeek Offline Maps is the map. The GoSeek GPS receiver is your position on it. Together they do what a phone does, but without the traceable signal and with no one else involved.</p>' + ul(
             '<b>The maps are downloaded once.</b> Pick your states and every road, town and address is saved on your own drive',
             '<b>The receiver hears satellites.</b> It plugs into a USB port and has no way to send anything',
             '<b>The app joins them and stays shut.</b> Search, directions and your position are worked out on your computer') +
