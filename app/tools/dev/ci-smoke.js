@@ -112,6 +112,15 @@ module.exports = async (t) => {
     await t.mapClick(-104, 39, 'right'); await t.mapClick(-100, 38.5, 'right'); await t.sleep(300);
     check('a second right-click straight after the first still opens the menu', await t.js(`!document.querySelector('#context-menu').hidden`));
     await t.js(`document.querySelector('#context-menu').hidden = true; 1`);
+    // Settings, Display says what the map shows when the app opens, and which choice is on
+    await t.click('#btn-settings'); await t.sleep(500); await t.clickText('Display', '#modal-root'); await t.sleep(400);
+    const startChoice = () => t.js(`(() => { const b = [...document.querySelectorAll('#modal-root .seg button')].filter((x) => /^(Where I left off|The whole country)$/.test(x.textContent)); return b.map((x) => x.textContent + ':' + x.getAttribute('aria-pressed')).join(' | ') + ' | ' + (document.querySelector('#start-note') || { textContent: '' }).textContent; })()`);
+    check('Settings, Display: the map opens where it was left, and says so', /^Where I left off:true \| The whole country:false \| Now: the app opens where the map was last looking/.test(await startChoice()), await startChoice());
+    await t.clickText('The whole country', '#modal-root'); await t.sleep(400);
+    check('choosing The whole country says so and forgets the last view', /The whole country:true \| Now: the app opens on the whole country every time/.test(await startChoice()) && (await t.js(`window.om.call('settings:all')`)).lastView == null && (await t.js(`window.om.call('settings:all')`)).startView === 'country', await startChoice());
+    await t.clickText('Where I left off', '#modal-root'); await t.sleep(400);
+    check('choosing Where I left off again remembers where the map is', /^Where I left off:true/.test(await startChoice()) && !!(await t.js(`window.om.call('settings:all')`)).lastView);
+    await t.click('#modal-root .dialog-head .icon-btn'); await t.sleep(300);
     check('the guide is built in, under its name and with a quick start', (await t.js(`fetch('./guide.html').then(r => r.text()).then(x => x.includes('<title>GoSeek Map Guide</title>') && x.includes('id="quick"'))`)) === true);
     // location: the lock, then the real call to Windows (a test machine usually has location off, which is a valid answer)
     check('location is locked before setup', (await t.js(`window.om.call('location:get')`)).reason === 'locked');

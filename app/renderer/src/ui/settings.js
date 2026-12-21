@@ -4,7 +4,7 @@ import { app, saveSetting, units } from '../state.js';
 import { h, icon, modal, toast, confirmDialog } from '../dom.js';
 import { formatBytes, formatDuration } from '../geo.js';
 import { TERMS } from '../terms.js';
-import { locationSettings } from './location.js';
+import { locationSettings, locationUsed } from './location.js';
 import { estimateStatesBytes, roughSize, coveredStates, US_RANGE_TEXT } from '../sizes.js';
 
 function showTerms() {
@@ -218,7 +218,18 @@ export async function openSettings(startPane = 'maps') {
 
   // ---------------- Display ----------------
   function drawDisplay() {
+    // What the map shows when the app opens. The note under the choice always says what the current choice does.
+    const START = { last: 'Now: the app opens where the map was last looking.', country: 'Now: the app opens on the whole country every time. Where the map was looking is not remembered.' };
+    const startNow = () => (app.settings.startView === 'country' ? 'country' : 'last');
+    const startNote = h('small', { id: 'start-note' }, START[startNow()]);
+    const pickStart = async (v) => {
+      await saveSetting('startView', v); startNote.textContent = START[v];
+      // the whole country: forget the last spot right away. Where I left off: remember where the map is now, unless location has been on.
+      await saveSetting('lastView', v === 'country' || locationUsed() ? null : app.view.view());
+    };
     pane.replaceChildren(
+      h('h3', null, 'When the app opens'),
+      h('div', { class: 'setting-row' }, h('span', { class: 't' }, 'The map shows', startNote), seg([['last', 'Where I left off'], ['country', 'The whole country']], startNow(), pickStart)),
       h('h3', null, 'Appearance'),
       h('div', { class: 'setting-row' }, h('span', { class: 't' }, 'Theme', h('small', null, 'Automatic follows Windows.')), seg([['dark', 'Dark'], ['light', 'Light'], ['auto', 'Automatic']], app.settings.theme || 'dark', (v) => app.hooks.setTheme(v))),
       h('h3', null, 'Measurements'),

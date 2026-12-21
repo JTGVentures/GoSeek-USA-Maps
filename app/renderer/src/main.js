@@ -185,7 +185,7 @@ async function start() {
 
   await preparePoiBadges();
   const firstRun = needsSetup();
-  app.view = new MapView('map', { theme: resolveTheme(), packs: app.packs, view: firstRun ? null : app.settings.lastView, units: app.settings.units === 'km' ? 'km' : 'mi' });
+  app.view = new MapView('map', { theme: resolveTheme(), packs: app.packs, view: firstRun || app.settings.startView === 'country' ? null : app.settings.lastView, units: app.settings.units === 'km' ? 'km' : 'mi' });
   app.hooks = {
     openPlace, openRoute, routeTo, routeFrom, measureFrom, closeSheet, setTheme,
     // While planning a route, picking a search result adds a stop instead of opening its card
@@ -194,7 +194,7 @@ async function start() {
   app.view.on('pick', onPick)
     .on('context', showContextMenu)
     .on('movestart', (byHand) => { if (byHand) hideContextMenu(); }) // the app moving the map by itself (a route arriving) must not close a menu that was just opened
-    .on('moved', debounce((v) => { if (!locationUsed()) saveSetting('lastView', v); }, 600))
+    .on('moved', debounce((v) => { if (!locationUsed() && app.settings.startView !== 'country') saveSetting('lastView', v); }, 600)) // set to open on the whole country: where the map was looking is not kept
     .on('rotated', (b) => { $('#compass svg').style.transform = `rotate(${-b}deg)`; });
 
   app.hooks.runSetup = async () => { await saveSetting('setup', null); app.view.map.jumpTo({ center: [-96.5, 38.6], zoom: 3.6, bearing: 0, pitch: 0 }); const spec = await runSetup(); await showChosen(spec); await startChosen(spec); await locationIntro(); };
