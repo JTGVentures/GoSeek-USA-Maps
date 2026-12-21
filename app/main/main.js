@@ -195,6 +195,9 @@ async function serve(request) {
 }
 
 function lockNetwork(ses) {
+  // The engine asks a public server for a spelling dictionary when it starts, even with spell check off. Host names
+  // cannot be looked up, so that request never left the computer. Pointing it at the app itself means it is not even tried.
+  try { ses.setSpellCheckerDictionaryDownloadURL('om://app/none/'); } catch { /* not offered on this system */ }
   ses.webRequest.onBeforeRequest((details, done) => {
     const u = details.url;
     if (u.startsWith('om://') || u.startsWith('devtools://') || u.startsWith('blob:') || u.startsWith('data:')) return done({});

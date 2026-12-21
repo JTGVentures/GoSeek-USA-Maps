@@ -142,6 +142,8 @@ function keyboard() {
       if (!$('#sheet').hidden) return closeSheet();
       return;
     }
+    // while setup, a dialog or the tip about the location button is open, the map shortcuts wait until it is closed
+    if (document.querySelector('.scrim, .setup-scrim, .coach')) return;
     if ((e.key === '/' && !typing) || ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'f'))) { e.preventDefault(); $('#search-input').focus(); $('#search-input').select(); return; }
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === '+' || e.key === '=') app.view.map.zoomIn();
@@ -151,6 +153,16 @@ function keyboard() {
   });
   document.addEventListener('mousedown', (e) => { if (!$('#context-menu').hidden && !$('#context-menu').contains(e.target)) hideContextMenu(); }, true);
   window.addEventListener('blur', hideContextMenu);
+}
+
+// After setup: start the download that was picked, and say plainly whether it started.
+async function startChosen(spec) {
+  if (!spec) return;
+  try {
+    const s = await api('download:prepare', spec, { autoStart: true });
+    if (s && s.status === 'error') toast(`The map download could not start. ${s.error ? s.error.replace(/\.?$/, '. ') : ''}Click the box at the top right to try again.`, 8000);
+    else toast('Your maps are downloading. Progress is at the top right.', 6000);
+  } catch (e) { toast(e.message); }
 }
 
 // After setup: frame the states that were picked, otherwise the whole country.
@@ -185,7 +197,7 @@ async function start() {
     .on('moved', debounce((v) => { if (!locationUsed()) saveSetting('lastView', v); }, 600))
     .on('rotated', (b) => { $('#compass svg').style.transform = `rotate(${-b}deg)`; });
 
-  app.hooks.runSetup = async () => { await saveSetting('setup', null); app.view.map.jumpTo({ center: [-96.5, 38.6], zoom: 3.6, bearing: 0, pitch: 0 }); const spec = await runSetup(); await showChosen(spec); if (spec) { try { await api('download:prepare', spec, { autoStart: true }); toast('Your maps are downloading. Progress is at the top right.', 6000); } catch (e) { toast(e.message); } } await locationIntro(); };
+  app.hooks.runSetup = async () => { await saveSetting('setup', null); app.view.map.jumpTo({ center: [-96.5, 38.6], zoom: 3.6, bearing: 0, pitch: 0 }); const spec = await runSetup(); await showChosen(spec); await startChosen(spec); await locationIntro(); };
   initTips();
   initSearch();
   initDownloads();
@@ -205,7 +217,7 @@ async function start() {
   if (firstRun) {
     const spec = await runSetup();
     await showChosen(spec);
-    if (spec) { try { await api('download:prepare', spec, { autoStart: true }); toast('Your maps are downloading. Progress is at the top right.', 6000); } catch (e) { toast(e.message); } }
+    await startChosen(spec);
     await locationIntro(); // points out the location button and offers to set it up now or later
   }
 }

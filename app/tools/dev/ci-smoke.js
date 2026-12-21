@@ -37,6 +37,10 @@ module.exports = async (t) => {
       check('after setup a tip lights up the location button', !!tip && tip.off < 1 && tip.inside && tip.apart, JSON.stringify(tip && { off: tip.off, inside: tip.inside, apart: tip.apart }));
       check('the tip explains both ways and offers now or later', !!tip && /USB GPS receiver/.test(tip.text) && /not sent or shared/.test(tip.text) && /Wi-Fi/.test(tip.text) && /Set up later/.test(tip.text) && /Set up location now/.test(tip.text));
       await t.shot('01b-location-tip');
+      // the map shortcuts wait until the tip is answered
+      for (const k of ['m', '+']) { for (const type of ['keyDown', 'char', 'keyUp']) t.wc.sendInputEvent({ type, keyCode: k }); await t.sleep(150); }
+      await t.sleep(600);
+      check('map shortcuts do nothing while the tip is up', await t.js(`document.querySelector('#hud').hidden && Math.abs(window.__omMap.getZoom() - 3.6) < 0.2 && !!document.querySelector('.coach-card')`));
       await t.clickText('Set up later'); await t.sleep(400);
       check('Set up later closes the tip and leaves location off', !(await t.js(`!!document.querySelector('.coach')`)) && (await t.js(`window.om.call('location:status')`)).configured === false);
     }

@@ -46,14 +46,15 @@ export function toast(message, ms = 2600, action = null) {
 }
 
 // Modal dialog. Returns { close, body }.
-export function modal({ title, narrow = false, content, onClose }) {
+// sticky: only the dialog's own buttons close it. Esc and a click outside do nothing, and there is no corner button.
+export function modal({ title, narrow = false, content, onClose, sticky = false }) {
   const root = $('#modal-root');
   const close = () => { scrim.remove(); document.removeEventListener('keydown', onKey, true); if (onClose) onClose(); };
-  const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); if (!sticky) close(); } };
   const body = h('div', { class: 'dialog-body' }, content);
-  const scrim = h('div', { class: 'scrim', onMousedown: (e) => { if (e.target === scrim) close(); } },
+  const scrim = h('div', { class: 'scrim', onMousedown: (e) => { if (e.target === scrim && !sticky) close(); } },
     h('div', { class: 'dialog' + (narrow ? ' narrow' : ''), role: 'dialog', 'aria-label': title },
-      h('div', { class: 'dialog-head' }, h('h2', null, title), h('button', { class: 'icon-btn', title: 'Close', onClick: close }, icon('x'))),
+      h('div', { class: 'dialog-head' }, h('h2', null, title), sticky ? null : h('button', { class: 'icon-btn', title: 'Close', onClick: close }, icon('x'))),
       body));
   root.append(scrim);
   document.addEventListener('keydown', onKey, true);

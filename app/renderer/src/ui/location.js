@@ -131,7 +131,8 @@ function showRecoveryCode(code) {
     const savePdf = async () => {
       try { const f = await api('file:savePdf', { title: 'Save your recovery code', defaultName: 'GoSeek Offline Maps recovery code.pdf', html: recoveryHtml(code) }); if (f) toast('Recovery code saved as a PDF. Print it, then keep the file somewhere safe.', 6000); } catch (e) { toast('Could not save the PDF: ' + clean(e), 6000); }
     };
-    const m = modal({ title: 'Your recovery code', narrow: true, content: [
+    // only Done closes this one, so the code is not dismissed by accident: not Esc, not a click outside, and there is no corner button
+    const m = modal({ title: 'Your recovery code', narrow: true, sticky: true, content: [
       h('p', null, 'If you forget the location password, this code is the only way back in. It is shown once and is not stored where anyone can read it.'),
       h('div', { class: 'recovery-code', 'aria-label': 'Recovery code' }, code),
       h('p', null, 'Save it as a PDF, print it, or write it down exactly. Keep it somewhere safe, away from this computer.'),
@@ -141,8 +142,6 @@ function showRecoveryCode(code) {
       h('label', { class: 'check agree' }, check, 'I have saved, printed or written it down'),
       h('div', { class: 'btn-row' }, h('span', { class: 'grow' }), ok),
     ], onClose: () => { sheet.remove(); resolve(); } });
-    // only Done closes this one: hide the corner button so the code is not dismissed by accident
-    const x = m.scrim.querySelector('.dialog-head .icon-btn'); if (x) x.remove();
   });
 }
 
@@ -287,7 +286,7 @@ export async function locationIntro() {
     };
     const keys = (e) => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close('later'); return; }
-      if (e.key !== 'Tab') { if (!card.contains(e.target)) e.stopPropagation(); return; } // map shortcuts wait until the tip is answered
+      if (e.key !== 'Tab') { e.stopPropagation(); return; } // map shortcuts wait until the tip is answered. Enter and Space still press the button that has the focus.
       e.preventDefault(); e.stopPropagation();
       (document.activeElement === now ? later : now).focus();
     };
