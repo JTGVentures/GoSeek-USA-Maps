@@ -13,7 +13,7 @@ import { openRoutePlanner } from './ui/routeplanner.js';
 import { startMeasure, closeMeasure } from './ui/measure.js';
 import { openSettings, initDownloads } from './ui/settings.js';
 import { needsSetup, runSetup } from './ui/setup.js';
-import { initLocation, locationUsed } from './ui/location.js';
+import { initLocation, locationUsed, locationIntro } from './ui/location.js';
 
 const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
 function resolveTheme() {
@@ -185,7 +185,7 @@ async function start() {
     .on('moved', debounce((v) => { if (!locationUsed()) saveSetting('lastView', v); }, 600))
     .on('rotated', (b) => { $('#compass svg').style.transform = `rotate(${-b}deg)`; });
 
-  app.hooks.runSetup = async () => { await saveSetting('setup', null); app.view.map.jumpTo({ center: [-96.5, 38.6], zoom: 3.6, bearing: 0, pitch: 0 }); const spec = await runSetup(); await showChosen(spec); if (spec) { try { await api('download:prepare', spec, { autoStart: true }); toast('Your maps are downloading. Progress is at the top right.', 6000); } catch (e) { toast(e.message); } } };
+  app.hooks.runSetup = async () => { await saveSetting('setup', null); app.view.map.jumpTo({ center: [-96.5, 38.6], zoom: 3.6, bearing: 0, pitch: 0 }); const spec = await runSetup(); await showChosen(spec); if (spec) { try { await api('download:prepare', spec, { autoStart: true }); toast('Your maps are downloading. Progress is at the top right.', 6000); } catch (e) { toast(e.message); } } await locationIntro(); };
   initTips();
   initSearch();
   initDownloads();
@@ -206,6 +206,7 @@ async function start() {
     const spec = await runSetup();
     await showChosen(spec);
     if (spec) { try { await api('download:prepare', spec, { autoStart: true }); toast('Your maps are downloading. Progress is at the top right.', 6000); } catch (e) { toast(e.message); } }
+    await locationIntro(); // points out the location button and offers to set it up now or later
   }
 }
 

@@ -121,7 +121,7 @@ export function runSetup() {
             h('li', null, icon('map-pin'), h('span', null, h('strong', null, 'Drop a pin. '), 'Click the map, or right-click (press and hold on a touchscreen) for more actions.')),
             h('li', null, icon('route'), h('span', null, h('strong', null, 'Plan a route. '), 'Press the arrow in the search bar, click your start and finish, and pick a course. With a street-level map the line follows the roads.')),
             h('li', null, icon('ruler'), h('span', null, h('strong', null, 'Measure. '), 'Press Measure and click points to see the distance.'))),
-          app.info.guideOnDesktop ? h('p', { class: 'lead', style: { fontSize: '14px' } }, 'The GoSeek Map Guide is on your desktop, and under the question mark at the top right of the map.') : h('label', { class: 'check agree' }, h('input', { type: 'checkbox', checked: guideOnDesktop, onChange: (e) => { guideOnDesktop = e.target.checked; } }), 'Put the how-to guide on my desktop'),
+          app.info.guideOnDesktop ? h('p', { class: 'lead', style: { fontSize: '14px' } }, 'The GoSeek Map Guide is on your desktop, and under the question mark at the top right of the map.') : h('label', { class: 'check agree' }, h('input', { type: 'checkbox', checked: guideOnDesktop, onChange: (e) => { guideOnDesktop = e.target.checked; } }), 'Put the GoSeek Map Guide on my desktop'),
           nav(mapChoice === 'none' ? 'Open the map' : 'Download and open the map', { onNext: finish }),
         ];
       }

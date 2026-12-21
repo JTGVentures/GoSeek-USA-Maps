@@ -27,6 +27,19 @@ module.exports = async (t) => {
     await t.js(`(() => { const b = document.querySelector('.setup-card .agree input'); if (b && b.checked) b.click(); })(); 1`);
     await t.clickText('Open the map'); await t.sleep(900);
     check('setup finishes', !(await t.js(`!!document.querySelector('.setup-card')`)));
+    // where location can work, a tip points at the location button and offers to set it up now or later
+    if (process.platform === 'win32' || process.env.OM_TEST_LOCATION || process.env.OM_TEST_NMEA) {
+      await t.waitFor(`document.querySelector('.coach-card')`, 6000).catch(() => {});
+      const tip = await t.js(`(() => { const c = document.querySelector('.coach-card'); const b = document.querySelector('#btn-locate'); const r = document.querySelector('.coach-ring'); if (!c || !b || !r) return null;
+        const br = b.getBoundingClientRect(); const rr = r.getBoundingClientRect(); const cr = c.getBoundingClientRect();
+        return { text: c.innerText, off: Math.max(Math.abs(br.left + br.width / 2 - rr.left - rr.width / 2), Math.abs(br.top + br.height / 2 - rr.top - rr.height / 2)),
+          inside: cr.left >= 0 && cr.top >= 0 && cr.right <= innerWidth && cr.bottom <= innerHeight, apart: cr.right <= rr.left || cr.bottom <= rr.top }; })()`);
+      check('after setup a tip lights up the location button', !!tip && tip.off < 1 && tip.inside && tip.apart, JSON.stringify(tip && { off: tip.off, inside: tip.inside, apart: tip.apart }));
+      check('the tip explains both ways and offers now or later', !!tip && /USB GPS receiver/.test(tip.text) && /not sent or shared/.test(tip.text) && /Wi-Fi/.test(tip.text) && /Set up later/.test(tip.text) && /Set up location now/.test(tip.text));
+      await t.shot('01b-location-tip');
+      await t.clickText('Set up later'); await t.sleep(400);
+      check('Set up later closes the tip and leaves location off', !(await t.js(`!!document.querySelector('.coach')`)) && (await t.js(`window.om.call('location:status')`)).configured === false);
+    }
     check('the map starts on the whole country', Math.abs((await t.js(`window.__omMap.getZoom()`)) - 3.6) < 0.5);
     await t.view(-96.5, 38.6, 4); await t.shot('02-map');
     check('the map draws', (await t.js(`window.__omMap.loaded() && window.__omMap.queryRenderedFeatures().length`)) > 20);

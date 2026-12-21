@@ -252,6 +252,56 @@ async function locate() {
   if (gps.state === 'fix') { firstFix = true; show(gps, false); } else toast(gpsLine().text, 5000);
 }
 
+// The tip shown once setup is finished: it lights up the location button, says what it does and the two ways to be found,
+// and offers to set it up now or later. It only talks; setting up runs the same steps as pressing the button.
+export async function locationIntro() {
+  const btn = $('#btn-locate');
+  try { status = await api('location:status'); } catch { return 'skipped'; }
+  if (!btn || !status.supported || status.configured || document.querySelector('.coach')) return 'skipped';
+  const choice = await new Promise((resolve) => {
+    const later = h('button', { class: 'btn', onClick: () => close('later') }, 'Set up later');
+    const now = h('button', { class: 'btn primary', onClick: () => close('now') }, 'Set up location now');
+    const ring = h('button', { class: 'coach-ring', tabIndex: -1, 'aria-label': 'Set up location now', onClick: () => close('now') });
+    const arrow = h('span', { class: 'coach-arrow' });
+    const card = h('div', { class: 'coach-card', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'coach-title', tabIndex: -1 },
+      h('h2', { id: 'coach-title' }, icon('locate'), 'Find my location'),
+      h('p', null, 'This button shows where you are on the map, only when you ask for it. It stays off until you turn it on with a password you choose.'),
+      h('p', { class: 'coach-sub' }, 'There are two ways to be found:'),
+      h('ul', { class: 'coach-ways' },
+        h('li', null, icon('usb'), h('span', null, h('strong', null, 'USB GPS receiver. '), 'The private way. A receiver only listens to satellites, so your location stays on this computer and is not sent or shared. Works with no internet.')),
+        h('li', null, icon('wifi'), h('span', null, h('strong', null, 'Wi-Fi. '), 'No extra hardware. Windows works out where you are from nearby Wi-Fi networks. This needs the internet, and Windows sends the list of networks to Microsoft.'))),
+      h('p', { class: 'coach-note' }, 'Either way, location turns itself off, and you can set it up any time by pressing this button.'),
+      h('div', { class: 'btn-row' }, h('span', { class: 'grow' }), later, now),
+      arrow);
+    const root = h('div', { class: 'coach' }, ring, card);
+    const place = () => {
+      const r = btn.getBoundingClientRect(); const pad = 7; const gap = 20; const edge = 12;
+      Object.assign(ring.style, { left: `${r.left - pad}px`, top: `${r.top - pad}px`, width: `${r.width + pad * 2}px`, height: `${r.height + pad * 2}px` });
+      const cw = card.offsetWidth; const ch = card.offsetHeight; const cx = r.left + r.width / 2; const cy = r.top + r.height / 2;
+      let left = r.left - pad - gap - cw; let top = cy - ch + 44; let side = 'left';
+      if (left < edge) { side = 'above'; left = r.right - cw; top = r.top - pad - gap - ch; } // no room beside the button: sit above it
+      left = Math.max(edge, Math.min(window.innerWidth - cw - edge, left)); top = Math.max(edge, Math.min(window.innerHeight - ch - edge, top));
+      Object.assign(card.style, { left: `${left}px`, top: `${top}px` }); card.dataset.side = side;
+      if (side === 'left') Object.assign(arrow.style, { top: `${Math.max(18, Math.min(ch - 18, cy - top)) - 7}px`, left: '' });
+      else Object.assign(arrow.style, { left: `${Math.max(18, Math.min(cw - 18, cx - left)) - 7}px`, top: '' });
+    };
+    const keys = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close('later'); return; }
+      if (e.key !== 'Tab') { if (!card.contains(e.target)) e.stopPropagation(); return; } // map shortcuts wait until the tip is answered
+      e.preventDefault(); e.stopPropagation();
+      (document.activeElement === now ? later : now).focus();
+    };
+    function close(what) { document.removeEventListener('keydown', keys, true); window.removeEventListener('resize', place); root.remove(); resolve(what); }
+    document.getElementById('modal-root').append(root);
+    place();
+    document.addEventListener('keydown', keys, true); window.addEventListener('resize', place);
+    card.focus({ preventScroll: true });
+  });
+  if (choice === 'now') { if (await setupFlow()) await chooseDialog({ needPassword: false }); }
+  else btn.focus({ preventScroll: true });
+  return choice;
+}
+
 export async function turnOff() { status = await api('location:lock'); gps = { state: 'off' }; paint(); }
 
 // The Find my location card on the Privacy page in Settings.

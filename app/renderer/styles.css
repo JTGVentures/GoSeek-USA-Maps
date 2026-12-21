@@ -605,3 +605,23 @@ body.capture-open .vertex.handle, body.capture-open .vertex.via, body.capture-op
 .cap-bar .cap-light { height: 36px; }
 .cap-bar .cap-light[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 .cap-bar .cap-light svg.ic { width: 16px; height: 16px; }
+
+/* The tip after setup that points at the location button. Sits above the map and below toasts and dialogs opened later. */
+.coach { position: fixed; inset: 0; z-index: 35; animation: fade .2s ease-out; }
+.coach-ring { position: fixed; border-radius: 50%; background: transparent; cursor: pointer; box-shadow: 0 0 0 3px var(--accent), 0 0 0 9999px rgba(8, 14, 24, .5); }
+.coach-ring::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--accent); animation: bend-ring 1.6s ease-out infinite; pointer-events: none; }
+:root[data-theme="dark"] .coach-ring { box-shadow: 0 0 0 3px var(--accent), 0 0 0 9999px rgba(2, 5, 10, .62); }
+.coach-card { position: fixed; width: 372px; max-width: calc(100vw - 24px); padding: 18px 20px 16px; border-radius: 18px; background: var(--paper); color: var(--ink); box-shadow: 0 0 0 1px var(--glass-edge), var(--shadow-2); outline: none; }
+.coach-card h2 { display: flex; align-items: center; gap: 9px; font-size: 18px; font-weight: 700; margin: 0 0 8px; }
+.coach-card h2 svg { color: var(--accent); flex: none; }
+.coach-card p { font-size: 14px; line-height: 1.45; color: var(--ink-2); margin: 0 0 10px; }
+.coach-card .coach-sub { color: var(--ink); font-weight: 600; margin-bottom: 8px; }
+.coach-ways { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
+.coach-ways li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; font-size: 13.5px; line-height: 1.45; color: var(--ink-2); }
+.coach-ways li svg { margin-top: 2px; color: var(--accent); }
+.coach-ways strong { color: var(--ink); }
+.coach-card .coach-note { font-size: 13px; margin-bottom: 0; }
+.coach-card .btn-row { margin-top: 14px; flex-wrap: wrap; }
+.coach-arrow { position: absolute; width: 14px; height: 14px; background: var(--paper); transform: rotate(45deg); }
+.coach-card[data-side="left"] .coach-arrow { right: -7px; box-shadow: 1px -1px 0 var(--glass-edge); }
+.coach-card[data-side="above"] .coach-arrow { bottom: -7px; box-shadow: 1px 1px 0 var(--glass-edge); }
