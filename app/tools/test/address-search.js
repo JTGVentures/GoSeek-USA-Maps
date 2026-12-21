@@ -1,0 +1,125 @@
+// Street address search, tested on a small made-up street plan laid over Albany, New York and the towns north of it.
+// The streets and house numbers here are invented for the test. Only the town names and ZIP code areas are real,
+// and they come from the files that ship with the app. Run: node tools/test/address-search.js
+// It is also run inside the app by tools/dev/ci-smoke.js.
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const { AddressSearch, tokensOf } = require(path.join(__dirname, '../../main/address.js'));
+
+const WORLD = 134217728; const TILE = 4096;
+const wxOf = (lon) => ((lon + 180) / 360) * WORLD;
+const wyOf = (lat) => { const s = Math.sin((lat * Math.PI) / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * WORLD; };
+
+// The made-up plan. Each street is a straight line between two spots: [name, [lat, lon], [lat, lon]].
+// Broadway and 2nd Avenue run on through several towns, and their house numbers start again in each one.
+const STREETS = [
+  ['Broadway', [42.6440, -73.7552], [42.7300, -73.6980]],
+  ['New Broadway', [42.6500, -73.7514], [42.6512, -73.7470]], // leaves Broadway at an angle, so a doorway near the corner is within reach of both
+  ['2nd Avenue', [42.7150, -73.7045], [42.7900, -73.6965]],
+  ['State Street', [42.6495, -73.7500], [42.6540, -73.7620]],
+  ['State Street', [42.7280, -73.6940], [42.7300, -73.6860]],
+  ['Hudson Avenue', [42.6490, -73.7560], [42.6560, -73.7740]],
+  ['Elm Court', [42.6600, -73.7800], [42.6610, -73.7780]],
+  ['Main Street', [42.7060, -73.6990], [42.7100, -73.6950]],
+];
+// House numbers: [street, which of its lines, number, how far along the line (0 to 1)].
+const NUMBERS = [
+  ['Broadway', 0, '598', 0.096], ['Broadway', 0, '600', 0.098], ['Broadway', 0, '575', 0.088], ['Broadway', 0, '625', 0.108], // downtown Albany
+  ['Broadway', 0, '600', 0.722], ['Broadway', 0, '601', 0.724], ['Broadway', 0, '575', 0.700], // the next town north
+  ['Broadway', 0, '590', 0.760],
+  ['2nd Avenue', 0, '50', 0.094], ['2nd Avenue', 0, '50', 0.930], // two towns, the same number
+  ['State Street', 0, '100', 0.10], ['State Street', 1, '100', 0.50],
+  ['Hudson Avenue', 0, '300', 0.48],
+  ['Elm Court', 0, '12', 0.50],
+  ['Main Street', 0, '1', 0.10],
+  ['New Broadway', 0, '700', 0.2],
+];
+
+// A search engine that reads the made-up plan instead of map tiles. Everything else is the app's own code.
+class Planned extends AddressSearch {
+  constructor(opts, { covered = true } = {}) {
+    super({ ...opts, files: [{ header: { maxZoom: 15 }, tile: () => null, close() {} }] });
+    this.isCovered = covered; this.byTile = new Map(); this.lines = new Map(); this.points = new Map();
+    const s = TILE * 2;
+    STREETS.forEach(([name, a, b], i) => {
+      const steps = 80; const line = [];
+      for (let k = 0; k <= steps; k++) {
+        const lat = a[0] + ((b[0] - a[0]) * k) / steps; const lon = a[1] + ((b[1] - a[1]) * k) / steps; const wx = wxOf(lon); const wy = wyOf(lat);
+        line.push(wx, wy);
+        const key = Math.floor(wx / s) * 65536 + Math.floor(wy / s);
+        let rows = this.byTile.get(key); if (!rows) this.byTile.set(key, rows = new Map());
+        if (!rows.has(name + '#' + i)) rows.set(name + '#' + i, { name, tokens: tokensOf(name), lon: +lon.toFixed(5), lat: +lat.toFixed(5), line });
+      }
+    });
+    for (const [name, which, n, t] of NUMBERS) {
+      const [, a, b] = STREETS.filter((st) => st[0] === name)[which];
+      const lat = a[0] + (b[0] - a[0]) * t + 0.00008; const lon = a[1] + (b[1] - a[1]) * t; const wx = wxOf(lon); const wy = wyOf(lat); // about 9 m off the line, like a doorway
+      const key = Math.floor(wx / TILE) * 65536 + Math.floor(wy / TILE);
+      let rows = this.points.get(key); if (!rows) this.points.set(key, rows = []);
+      rows.push([n, wx, wy]);
+    }
+  }
+  // the made-up map covers the Albany area only
+  raw(z, x, y) { const n = 2 ** z; const lon = ((x + 0.5) / n) * 360 - 180; const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + 0.5)) / n))) * 180) / Math.PI; return this.isCovered && lat > 42.5 && lat < 42.9 && lon > -74.0 && lon < -73.5 ? Buffer.alloc(1) : null; }
+  streets(x, y) { const rows = this.byTile.get(x * 65536 + y); const list = rows ? [...rows.values()].map(({ name, tokens, lon, lat }) => ({ name, tokens, lon, lat })) : []; this.streetCache.set(x * 65536 + y, list); return list; }
+  streetLines(x, y, name) { const rows = this.byTile.get(x * 65536 + y); return rows ? [...rows.values()].filter((r) => r.name === name).map((r) => r.line) : []; }
+  numbers(x, y) { return this.points.get(x * 65536 + y) || []; }
+}
+
+// Returns [{ name, ok, extra }]. assets: the app's assets folder.
+function run(assets = path.join(__dirname, '../../assets')) {
+  const out = []; const check = (name, ok, extra = '') => out.push({ name: 'address search: ' + name, ok: !!ok, extra: String(extra) });
+  const zipFile = path.join(assets, 'zip-areas.bin');
+  const opts = { baseDb: path.join(assets, 'search-base.db'), zipAreas: fs.existsSync(zipFile) ? zipFile : null };
+  const eng = new Planned(opts); const bare = new Planned(opts, { covered: false });
+  const ALBANY = { lat: 42.6526, lon: -73.7562 }; const NORTH = { lat: 42.7060, lon: -73.7132 }; const TROY = { lat: 42.7284, lon: -73.6918 }; const COLORADO = { lat: 39.0, lon: -105.5 };
+  const ask = (text, at, e = eng) => { let r; for (let i = 0; i < 50; i++) { r = e.query(text, { ...at, budget: 2000 }); if (!r.more) break; e.pump(200); } return r.results; };
+  const line = (rows) => rows.map((r) => `${r.name} @ ${r.lat.toFixed(3)},${r.lon.toFixed(3)} ${r.zip || ''} ${r.admin}`).join(' ; ');
+  const near = (r, lat) => !!r && Math.abs(r.lat - lat) < 0.004;
+  try {
+    // 1. a street word typed in full at the end is not taken for the small town of the same name
+    let r = ask('300 Hudson Avenue', ALBANY); check('"300 Hudson Avenue" with no town finds it', r[0] && r[0].name === '300 Hudson Avenue' && r[0].kind === 'address', line(r));
+    r = ask('100 State Street', TROY); check('"100 State Street" with the map on Troy finds the one in Troy first', near(r[0], 42.729) && r[0].name === '100 State Street', line(r));
+    r = ask('100 State Street', ALBANY); check('"100 State Street" with the map on Albany finds the one in Albany first', near(r[0], 42.650), line(r));
+    r = ask('12 Elm Ct', ALBANY); check('"12 Elm Ct" is a court, not Connecticut', r[0] && r[0].name === '12 Elm Court', line(r));
+    r = ask('300 hudson ave', ALBANY); check('the short form "300 hudson ave" still works', r[0] && r[0].name === '300 Hudson Avenue', line(r));
+    let p = eng.parse('100 Main Street Ridge', ALBANY); check('a street word that is also a town is tried as a street first, then as the town', !p.hint && p.alt && p.alt.hint && p.alt.hint.town === 'Ridge', JSON.stringify({ hint: p.hint, alt: p.alt && p.alt.hint && p.alt.hint.town }));
+    p = eng.parse('100 State Street Troy', ALBANY); check('a town typed last with no comma is still read as the town', p.hint && p.hint.town === 'Troy' && p.number === '100', JSON.stringify(p.hint));
+    // 2. the town or ZIP code typed chooses between the same number in different towns
+    r = ask('600 Broadway', ALBANY); check('"600 Broadway" with the map on Albany gives the downtown one first', near(r[0], 42.652), line(r));
+    r = ask('600 Broadway', NORTH); check('the same search with the map farther north gives the northern one first', near(r[0], 42.706), line(r));
+    check('both are listed, each on its own line', r.filter((x) => x.name === '600 Broadway').length === 2, line(r));
+    r = ask('600 Broadway, Albany', COLORADO); check('"600 Broadway, Albany" gives the one nearest the middle of Albany first', near(r[0], 42.652), line(r));
+    r = ask('50 2nd Avenue, Watervliet', ALBANY); check('"50 2nd Avenue, Watervliet" gives the one in Watervliet, not the look-alike two towns north', near(r[0], 42.722) && r.length >= 2 && near(r[1], 42.785), line(r));
+    check('the look-alike says how far it is from the town that was typed', r[1] && r[1].away && r[1].away.town === 'Watervliet' && r[1].away.m > 3000 && !r[0].away, JSON.stringify(r.map((x) => x.away || null)));
+    r = ask('1 Main Street, Albany', ALBANY); check('a street that is only in another town is still found, with how far it is from the town typed', r[0] && r[0].name === '1 Main Street' && r[0].away && r[0].away.town === 'Albany' && r[0].away.m > 3000, line(r) + ' ' + JSON.stringify(r[0] && r[0].away));
+    if (eng.areas) {
+      r = ask('600 Broadway 12207', NORTH); check('a typed ZIP code wins: "600 Broadway 12207" gives the one in 12207 first', r[0] && r[0].zip === '12207' && !/Outside/.test(r[0].admin), line(r));
+      check('the one outside that ZIP code says so', r[1] && r[1].zip !== '12207' && / Outside the 12207 area\.$/.test(r[1].admin), line(r));
+      r = ask('600 Broadway, Albany, NY 12204', ALBANY); check('with a town and a ZIP code typed, the ZIP code decides', r[0] && r[0].zip === '12204' && near(r[0], 42.706), line(r));
+      r = ask('601 Broadway 12207', ALBANY); check('a number not on the map is estimated inside the typed ZIP code, ahead of an exact one outside it', r[0] && r[0].zip === '12207' && /^Albany, NY 12207\. Estimated between 575 and 625\.$/.test(r[0].admin) && r[1] && / Outside the 12207 area\.$/.test(r[1].admin), line(r));
+      r = ask('50 2nd Avenue 12189', ALBANY); check('"50 2nd Avenue 12189" gives the one in 12189', r[0] && r[0].zip === '12189', line(r));
+    }
+    r = ask('700 Broadway', ALBANY); check('a doorway within reach of two streets is listed once, under the street it is closest to', r.filter((x) => x.kind === 'address').length === 1 && r[0].name === '700 New Broadway', line(r));
+    r = ask('598 Broadway, Albany', ALBANY); check('an exact number is not replaced by an estimate', r[0] && r[0].name === '598 Broadway' && !/Estimated/.test(r[0].admin) && near(r[0], 42.652), line(r));
+    r = ask('99999 Broadway, Albany', ALBANY); check('a number that is nowhere on the street gives the street, with a note', r[0] && r[0].kind === 'street' && r[0].name === 'Broadway' && /No house numbers/.test(r[0].admin), line(r));
+    r = ask('Hudson Avenue', ALBANY); check('a street with no number gives the street', r[0] && r[0].kind === 'street' && r[0].name === 'Hudson Avenue', line(r));
+    // 3. a town name shared with a bigger town elsewhere
+    r = ask('100 State Street, Troy', ALBANY); check('"100 State Street, Troy" near Troy, New York means that Troy', near(r[0], 42.729), line(r));
+    r = ask('100 State Street, Troy', COLORADO); check('from far away it means the Troy inside a downloaded map', near(r[0], 42.729), line(r));
+    p = bare.parse('100 State Street, Troy', COLORADO); check('with no map of any Troy it means the largest Troy', p.hint && p.hint.town === 'Troy' && p.hint.lon > -90 && p.hint.lon < -80, JSON.stringify(p.hint));
+    p = eng.parse('100 State Street, Troy, MI', ALBANY); check('a typed state still decides', p.hint && p.hint.lon > -90 && p.hint.lon < -80, JSON.stringify(p.hint));
+    p = eng.parse('100 State Street, Albany', ALBANY); check('Albany near Albany, New York means that Albany', p.hint && Math.abs(p.hint.lat - 42.65) < 0.1, JSON.stringify(p.hint));
+  } catch (e) { check('the test ran to the end', false, e.stack || e); }
+  eng.close(); bare.close();
+  return out;
+}
+
+module.exports = { run };
+if (require.main === module) {
+  const res = run(); let bad = 0;
+  for (const r of res) { if (!r.ok) bad++; console.log((r.ok ? 'PASS ' : 'FAIL ') + r.name + (r.ok ? '' : '  [' + r.extra + ']')); }
+  console.log(bad ? `FAILED: ${bad} of ${res.length}` : `PASS: address search, ${res.length} checks`);
+  process.exit(bad ? 1 : 0);
+}

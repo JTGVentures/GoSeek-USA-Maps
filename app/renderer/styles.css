@@ -102,7 +102,7 @@ svg.ic { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none
 .result .badge.saved { color: #fff; }
 .result .t { min-width: 0; flex: 1; }
 .result .n { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.result .s { font-size: 13px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.result .s { font-size: 13px; color: var(--ink-2); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } /* up to two lines, so a note after the town and ZIP code is not cut off */
 .result .d { font-size: 13px; color: var(--ink-3); flex: none; font-variant-numeric: tabular-nums; }
 .results-note { padding: 14px 12px; color: var(--ink-2); font-size: 14px; }
 .results-head { padding: 8px 12px 4px; font-size: 13px; font-weight: 600; color: var(--ink-3); }

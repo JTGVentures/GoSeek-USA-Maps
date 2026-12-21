@@ -26,6 +26,11 @@ const SHORT = {
 };
 const SUFFIXES = new Set(['st', 'ave', 'blvd', 'rd', 'dr', 'ln', 'ct', 'pl', 'ter', 'pkwy', 'hwy', 'sq', 'cir', 'trl', 'tpke', 'expy', 'fwy', 'way', 'rte', 'aly', 'plz']);
 const tokensOf = (s) => (fold(s).match(/[a-z0-9]+/g) || []).map((t) => SHORT[t] || t);
+// Words that end a street name far more often than they name a town or a state: kinds of street, directions and the like.
+// Typed last with no comma ("300 Hudson Avenue", "12 Elm Ct", "100 5th St NE") they are read as part of the street first.
+const STREET_WORDS = new Set([...SUFFIXES, ...Object.keys(SHORT).filter((k) => SUFFIXES.has(SHORT[k])),
+  'n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw', 'north', 'south', 'east', 'west', 'northeast', 'northwest', 'southeast', 'southwest',
+  'park', 'center', 'centre', 'lake', 'valley', 'hill', 'grove', 'ridge', 'point', 'landing', 'loop', 'pike', 'row', 'run', 'path', 'crossing', 'heights', 'view', 'bend', 'cove', 'glen', 'green', 'commons', 'walk', 'extension']);
 const STATES = { AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware', DC: 'District of Columbia', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa', KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey', NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming', PR: 'Puerto Rico' };
 
 class AddressSearch {
@@ -66,7 +71,7 @@ class AddressSearch {
       for (const r of db.prepare("SELECT name, kind, admin, lat, lon, rank, bbox FROM place WHERE kind IN ('city', 'town', 'state') ORDER BY rank DESC").all()) {
         if (r.kind === 'state') { this.states.set(fold(r.name), { name: r.name, lat: r.lat, lon: r.lon, bbox: r.bbox ? JSON.parse(r.bbox) : null }); continue; }
         const k = fold(r.name); let list = this.cities.get(k); if (!list) this.cities.set(k, list = []);
-        if (list.length < 12) list.push({ name: r.name, state: r.admin, lat: r.lat, lon: r.lon, rank: r.rank });
+        if (list.length < 60) list.push({ name: r.name, state: r.admin, lat: r.lat, lon: r.lon, rank: r.rank }); // largest first; enough of them that a small town near the user is in the list
       }
       for (const [code, name] of Object.entries(STATES)) if (this.states.has(fold(name))) { const st = this.states.get(fold(name)); st.code = code; this.stateCodes.set(code.toLowerCase(), st); }
     } finally { db.close(); }
@@ -154,40 +159,66 @@ class AddressSearch {
   }
 
   // ---- reading the typed text ----
-  parse(text) {
+  // Many town names repeat across the country. With no state typed, the one meant is the one near where the map
+  // is looking, then one inside a downloaded map, then the largest.
+  pickTown(list, state, at) {
+    if (state) { const want = fold(state.name); return list.find((q) => { const a = fold(q.state); return a === want || a.endsWith(', ' + want); }) || null; }
+    if (at && Number.isFinite(at.lat) && Number.isFinite(at.lon)) {
+      const k = Math.cos((at.lat * Math.PI) / 180); let best = null; let bd = Infinity;
+      for (const c of list) { const d = Math.hypot((c.lat - at.lat) * 111320, (c.lon - at.lon) * 111320 * k); if (d < bd) { bd = d; best = c; } }
+      if (best && bd < 100000) return best;
+    }
+    return list.find((c) => this.covered(c.lat, c.lon)) || list[0];
+  }
+  // Whether a downloaded street-level map has this spot.
+  covered(lat, lon) {
+    const s = TILE * 2; const x = Math.floor(wxOf(lon) / s); const y = Math.floor(wyOf(lat) / s); const key = x * 65536 + y;
+    if (!this.coverCache) this.coverCache = new Map();
+    if (!this.coverCache.has(key)) this.coverCache.set(key, !!this.raw(14, x, y));
+    return this.coverCache.get(key);
+  }
+
+  // at: where the map is looking. Returns { number, streetTokens, hint } and, when the text can be read two ways, alt: the other reading.
+  parse(text, at) {
     const parts = String(text).split(',').map((s) => s.trim()).filter(Boolean);
-    let streetTokens = tokensOf(parts[0] || ''); let hint = null;
     const rawFirst = (fold(parts[0] || '').match(/[a-z0-9]+/g) || []);
     const place = (words, strict) => {
       // words: raw lower-case tokens. Returns { lat, lon, radius, state?, label } or null.
       if (!words.length) return null;
       let w = words.slice(); let state = null;
       const last = w[w.length - 1];
-      if (/^\d{5}$/.test(last)) { const z = this.zips.find((q) => q.zip === last); if (z && (!strict || w.length === 1 || place(w.slice(0, -1), true))) return { lat: z.lat, lon: z.lon, radius: 6000, label: z.zip }; if (strict) return null; }
+      if (/^\d{5}$/.test(last)) { const z = this.zips.find((q) => q.zip === last); if (z && (!strict || w.length === 1 || place(w.slice(0, -1), true))) return { lat: z.lat, lon: z.lon, radius: 6000, label: z.zip, zip: z.zip }; if (strict) return null; }
       if (this.stateCodes.has(last) && w.length > 0) { state = this.stateCodes.get(last); w = w.slice(0, -1); }
       else if (!['new york', 'new york city'].includes(w.join(' '))) for (const n of [3, 2, 1]) { const s = this.states.get(w.slice(-n).join(' ')); if (s && w.length >= n) { state = s; w = w.slice(0, -n); break; } }
       if (w.length) {
         // "New York" next to a street means the city far more often than the state
         if (['new york', 'new york city', 'nyc'].includes(w.join(' ')) && (!state || state.code === 'NY')) return { lat: 40.7128, lon: -74.006, radius: 26000, label: 'New York', state: null, code: 'NY' };
         const list = this.cities.get(w.join(' '));
-        if (list) { const c = (state && list.find((q) => fold(q.state) === fold(state.name))) || (state ? null : list[0]); if (c) return { lat: c.lat, lon: c.lon, radius: c.rank >= 75 ? 22000 : 12000, label: c.name }; }
+        if (list) { const c = this.pickTown(list, state, at); if (c) return { lat: c.lat, lon: c.lon, radius: c.rank >= 75 ? 22000 : 12000, label: c.name, town: c.name }; }
         // an unknown town with a known state still narrows the search to that state
         return state && !strict ? { state, radius: 26000, label: state.name } : null;
       }
       return state ? { state, radius: 26000, label: state.name } : null;
     };
-    if (parts.length > 1) hint = place((fold(parts.slice(1).join(' ')).match(/[a-z0-9]+/g) || []));
-    else {
-      // no commas: see whether the last one to three words name a town, a ZIP code or a state
-      for (const n of [4, 3, 2, 1]) {
-        if (rawFirst.length - n < 2) continue;
-        const h = place(rawFirst.slice(-n), true);
-        if (h) { hint = h; streetTokens = tokensOf(rawFirst.slice(0, -n).join(' ')); break; }
-      }
+    const split = (tokens, hint) => {
+      let number = null; let streetTokens = tokens;
+      if (streetTokens.length > 1 && /^\d+[a-z]?$/.test(streetTokens[0]) && !(streetTokens.length === 2 && SUFFIXES.has(streetTokens[1]))) { number = streetTokens[0]; streetTokens = streetTokens.slice(1); }
+      return { number, streetTokens, hint };
+    };
+    if (parts.length > 1) return split(tokensOf(parts[0] || ''), place((fold(parts.slice(1).join(' ')).match(/[a-z0-9]+/g) || [])));
+    const plain = split(tokensOf(parts[0] || ''), null);
+    // no commas: see whether the last one to three words name a town, a ZIP code or a state
+    for (const n of [4, 3, 2, 1]) {
+      if (rawFirst.length - n < 2) continue;
+      const h = place(rawFirst.slice(-n), true);
+      if (!h) continue;
+      const guess = split(tokensOf(rawFirst.slice(0, -n).join(' ')), h);
+      // "300 Hudson Avenue", "12 Elm Ct", "100 5th St NE": a last word that is a kind of street or a direction is far more
+      // often that than the small town or the state of the same name, so the street is tried first and the place second
+      const last = rawFirst[rawFirst.length - 1];
+      return n === 1 && STREET_WORDS.has(last) ? { ...plain, alt: guess } : { ...guess, alt: plain };
     }
-    let number = null;
-    if (streetTokens.length > 1 && /^\d+[a-z]?$/.test(streetTokens[0]) && !(streetTokens.length === 2 && SUFFIXES.has(streetTokens[1]))) { number = streetTokens[0]; streetTokens = streetTokens.slice(1); }
-    return { number, streetTokens, hint };
+    return plain;
   }
 
   static match(q, name) {
@@ -206,9 +237,16 @@ class AddressSearch {
 
   // ---- search ----
   // Returns { results, more } where more means the area is still being read and asking again will find more.
-  query(text, { lat, lon, budget = 260 } = {}) {
+  query(text, opts = {}) {
     if (!this.files.length) return { results: [], more: false, noMap: true };
-    const p = this.parse(text);
+    const p = this.parse(text, { lat: opts.lat, lon: opts.lon });
+    const first = this.run(p, opts);
+    // nothing found the first way the text can be read: try the other way
+    if (first.results.length || first.more || !p.alt) return first;
+    return this.run(p.alt, opts);
+  }
+
+  run(p, { lat, lon, budget = 260 } = {}) {
     if (!p.streetTokens.length || !p.streetTokens.some((t) => /[a-z]/.test(t) || /\d/.test(t))) return { results: [], more: false };
     if (p.streetTokens.join('').length < 2) return { results: [], more: false };
     let center = { lat, lon }; let radius = 14000; let stateBox = null; let stateCode = p.hint && (p.hint.code || (p.hint.state && p.hint.state.code)) || null;
@@ -250,19 +288,35 @@ class AddressSearch {
       }
     }
     groups.sort((a, b) => (b.sc - a.sc) || (a.meters - b.meters));
-    const results = [];
+    const zipWanted = p.hint && p.hint.zip ? p.hint.zip : null; const townWanted = p.hint && p.hint.town ? p.hint.town : null;
+    const results = []; const byPoint = new Map();
     for (const g of groups.slice(0, 7)) {
-      let r = null;
-      if (p.number && results.length < 5) r = this.locate(g, p.number, cwx, cwy);
-      if (!r) r = { kind: 'street', name: g.name, lat: g.near.st.lat, lon: g.near.st.lon, number: null };
-      const z = this.zipAt(r.lat, r.lon);
-      if (stateCode && z && z.place && !z.place.endsWith(', ' + stateCode)) continue; // the typed state rules out look-alike streets next door
-      const where = z ? (z.exact ? `${z.place} ${z.zip}`.trim() : `${z.place}, near ZIP ${z.zip}`) : '';
-      if (z) { r.zip = z.zip; r.zipExact = z.exact; }
-      r.admin = r.between ? `Estimated between ${r.between[0]} and ${r.between[1]}. ${where}` : r.kind === 'address' ? where : r.near ? `Closest number on the map is ${r.near}. ${where}` : p.number ? `No house numbers on the map for this street. ${where}` : where;
-      r.id = `${r.kind}:${r.name}:${r.lat.toFixed(5)},${r.lon.toFixed(5)}`;
-      r.distance_m = Math.hypot(wxOf(r.lon) - cwx, wyOf(r.lat) - cwy) * mpu(cwy);
-      results.push(r);
+      let found = [];
+      if (p.number && results.length < 5) found = this.locate(g, p.number, cwx, cwy, zipWanted);
+      if (!found.length) found = [{ kind: 'street', name: g.name, lat: g.near.st.lat, lon: g.near.st.lon, number: null }];
+      for (const r of found) {
+        const z = r.z !== undefined ? r.z : this.zipAt(r.lat, r.lon); const lineM = r.lineM; delete r.z; delete r.inZip; delete r.far; delete r.lineM;
+        if (stateCode && z && z.place && !z.place.endsWith(', ' + stateCode)) continue; // the typed state rules out look-alike streets next door
+        const where = z ? (z.exact ? `${z.place} ${z.zip}`.trim() : `${z.place}, near ZIP ${z.zip}`) : '';
+        if (z) { r.zip = z.zip; r.zipExact = z.exact; }
+        r.distance_m = Math.hypot(wxOf(r.lon) - cwx, wyOf(r.lat) - cwy) * mpu(cwy);
+        // a ZIP code was typed and this match lies outside its area: say so, so a look-alike in the next town is not taken for the one asked for
+        const outside = r.kind === 'address' && zipWanted && z && z.exact && z.zip !== zipWanted ? `Outside the ${zipWanted} area.` : '';
+        // a town was typed and this match has another town's name and is well away from it: the list says how far
+        if (r.kind === 'address' && townWanted && z && z.place && fold(z.place.split(',')[0]) !== fold(townWanted) && r.distance_m > 3000) r.away = { m: Math.round(r.distance_m), town: townWanted };
+        // the town and ZIP code come first, then any note, so the town is never the part that is cut off in a narrow list
+        const note = r.between ? `Estimated between ${r.between[0]} and ${r.between[1]}.` : r.kind === 'address' ? '' : r.near ? `Closest number on the map is ${r.near}.` : p.number ? 'No house numbers on the map for this street.' : '';
+        const notes = [note, outside].filter(Boolean).join(' ');
+        r.admin = where && notes ? `${where}. ${notes}` : where || notes;
+        r.id = `${r.kind}:${r.name}:${r.lat.toFixed(5)},${r.lon.toFixed(5)}`;
+        // one address point can lie within reach of two streets (Broadway and New Broadway): it is listed once, under the street it sits closest to
+        if (lineM != null) {
+          const key = `${r.lat.toFixed(5)},${r.lon.toFixed(5)}`; const prev = byPoint.get(key);
+          if (prev) { if (prev.lineM <= lineM) continue; results.splice(results.indexOf(prev.r), 1); }
+          byPoint.set(key, { r, lineM });
+        }
+        results.push(r);
+      }
     }
     // exact addresses first, then nearest
     results.sort((a, b) => ((b.kind === 'address') - (a.kind === 'address')));
@@ -275,13 +329,15 @@ class AddressSearch {
     return best;
   }
 
-  // Find a house number along one stretch of a street.
-  locate(group, number, cwx, cwy) {
+  // Find a house number along one stretch of a street. The same number can repeat where a street runs on through
+  // several towns, so every place it is found is returned: inside the typed ZIP code area first when one was typed,
+  // then nearest to the middle of the search (the typed town, or where the map is looking).
+  locate(group, number, cwx, cwy, zipWanted) {
     const want = fold(number); const wantN = parseInt(want, 10);
     const tiles = group.tiles.slice().sort((a, b) => Math.hypot(wxOf(a.st.lon) - cwx, wyOf(a.st.lat) - cwy) - Math.hypot(wxOf(b.st.lon) - cwx, wyOf(b.st.lat) - cwy)).slice(0, 40);
     const lines = []; const seen = new Set(); const cand = [];
     for (const t of tiles) for (const l of this.streetLines(t.x, t.y, group.name)) lines.push(l);
-    if (!lines.length) return null;
+    if (!lines.length) return [];
     const dist = (px, py) => { let best = Infinity; for (const l of lines) for (let i = 0; i + 3 < l.length; i += 2) { const dx = l[i + 2] - l[i]; const dy = l[i + 3] - l[i + 1]; const L2 = dx * dx + dy * dy; const t = L2 ? Math.max(0, Math.min(1, ((px - l[i]) * dx + (py - l[i + 1]) * dy) / L2)) : 0; const d = Math.hypot(l[i] + t * dx - px, l[i + 1] + t * dy - py); if (d < best) best = d; } return best; };
     const m = mpu(cwy);
     for (const t of tiles) for (const dx of [0, 1]) for (const dy of [0, 1]) {
@@ -295,17 +351,31 @@ class AddressSearch {
         cand.push({ exact, n, num, wx, wy, d });
       }
     }
-    const exact = cand.filter((c) => c.exact).sort((a, b) => a.d - b.d)[0];
-    if (exact) return { kind: 'address', name: `${number.toUpperCase()} ${group.name}`, lat: +latOf(exact.wy).toFixed(6), lon: +lonOf(exact.wx).toFixed(6), number };
-    // not on the map itself: estimate the spot between the nearest numbers on either side
-    const lower = cand.filter((c) => c.num < wantN).sort((a, b) => b.num - a.num)[0]; const upper = cand.filter((c) => c.num > wantN).sort((a, b) => a.num - b.num)[0];
-    if (lower && upper && Math.hypot(lower.wx - upper.wx, lower.wy - upper.wy) * m < 450) {
-      const t = (wantN - lower.num) / (upper.num - lower.num);
-      return { kind: 'address', name: `${number.toUpperCase()} ${group.name}`, lat: +latOf(lower.wy + t * (upper.wy - lower.wy)).toFixed(6), lon: +lonOf(lower.wx + t * (upper.wx - lower.wx)).toFixed(6), number, between: [lower.n.toUpperCase(), upper.n.toUpperCase()] };
+    const apart = (a, b) => Math.hypot(a.wx - b.wx, a.wy - b.wy) * m;
+    const spot = (c) => { const lat = +latOf(c.wy).toFixed(6); const lon = +lonOf(c.wx).toFixed(6); const z = this.zipAt(lat, lon); return { lat, lon, z, far: Math.hypot(c.wx - cwx, c.wy - cwy) * m, inZip: !!(zipWanted && z && z.zip === zipWanted) }; };
+    const name = `${number.toUpperCase()} ${group.name}`;
+    // the number itself, once for each place it is found: points within 150 m of each other are the same building or lot
+    const places = [];
+    for (const c of cand.filter((q) => q.exact).sort((a, b) => a.d - b.d)) if (!places.some((q) => apart(q, c) < 150)) places.push(c);
+    const out = places.map((c) => ({ kind: 'address', name, number, lineM: c.d, ...spot(c) }));
+    // not on the map at that spot: estimate it between the nearest numbers on either side. Where the number repeats in several
+    // towns the pair nearest the middle of the search is used.
+    const pairs = [];
+    for (const lo of cand) { if (lo.exact || !(lo.num < wantN)) continue; for (const up of cand) { if (up.exact || !(up.num > wantN) || apart(lo, up) >= 450) continue; pairs.push({ lo, up, gap: up.num - lo.num, wx: (lo.wx + up.wx) / 2, wy: (lo.wy + up.wy) / 2 }); } }
+    if (pairs.length) {
+      let nearest = pairs[0]; let nd = Infinity;
+      for (const q of pairs) { const d = Math.hypot(q.wx - cwx, q.wy - cwy); if (d < nd) { nd = d; nearest = q; } }
+      const best = pairs.filter((q) => apart(q, nearest) < 600).sort((a, b) => a.gap - b.gap)[0];
+      const t = (wantN - best.lo.num) / (best.up.num - best.lo.num);
+      const est = { wx: best.lo.wx + t * (best.up.wx - best.lo.wx), wy: best.lo.wy + t * (best.up.wy - best.lo.wy) };
+      const e = { kind: 'address', name, number, between: [best.lo.n.toUpperCase(), best.up.n.toUpperCase()], ...spot(est) };
+      // beside exact matches an estimate is listed only when it is the likelier place: nearer the middle of the search than all of them, with close numbers on both sides
+      if (!out.length || (best.gap <= 50 && !places.some((q) => apart(q, est) < 1000) && out.every((o) => e.far < o.far))) out.push(e);
     }
+    if (out.length) return out.sort((a, b) => (b.inZip - a.inZip) || (a.far - b.far)).slice(0, 3);
     const near = cand.sort((a, b) => Math.abs(a.num - wantN) - Math.abs(b.num - wantN) || a.d - b.d)[0];
-    if (near) return { kind: 'street', name: group.name, lat: +latOf(near.wy).toFixed(6), lon: +lonOf(near.wx).toFixed(6), near: near.n.toUpperCase(), number: null };
-    return null;
+    if (near) return [{ kind: 'street', name: group.name, lat: +latOf(near.wy).toFixed(6), lon: +lonOf(near.wx).toFixed(6), near: near.n.toUpperCase(), number: null }];
+    return [];
   }
 
   // What is at this spot: the nearest street, the nearest house number when one is close, and the town.

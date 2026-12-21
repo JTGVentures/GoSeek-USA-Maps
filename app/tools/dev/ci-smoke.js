@@ -152,6 +152,8 @@ module.exports = async (t) => {
     // ZIP code areas ship with the app: a spot answers with its ZIP code even with no street map downloaded
     const zipSpot = await t.js(`window.om.call('search:reverse', 34.0731, -118.4004)`);
     check('the built-in ZIP code areas answer inside the app', !!zipSpot && zipSpot.zip === '90210' && zipSpot.zipExact === true, JSON.stringify(zipSpot));
+    // street address search, on a small made-up street plan (see tools/test/address-search.js)
+    for (const a of require(path.join(__dirname, '../test/address-search.js')).run()) check(a.name, a.ok, a.ok ? '' : a.extra.slice(0, 300));
     check('open water has no ZIP code', (await t.js(`window.om.call('search:reverse', 43.5, -87.0)`)) === null);
     // saving files: a PDF page and a picture of the map
     const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'om-save-')); process.env.OM_TEST_SAVE_DIR = outDir;

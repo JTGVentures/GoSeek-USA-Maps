@@ -29,6 +29,9 @@ function choose(item) {
   app.hooks.addStopOr(() => app.hooks.openPlace({ name: r.name, lat: r.lat, lon: r.lon, kind: r.kind, admin: r.admin, bbox: r.bbox }, { fly: true }), { lat: r.lat, lon: r.lon, name: r.name });
 }
 
+// The line under an address in the list. A match that is well away from the town that was typed says how far, so it is not taken for one in that town.
+const addressLine = (r) => { const base = r.admin || KIND_LABEL[r.kind] || ''; return r.away ? `${base}${/\.$/.test(base) ? '' : '.'} ${formatDistance(r.away.m, units())} from the center of ${r.away.town}.` : base; };
+
 function row(item, i) {
   let badge; let name; let sub; let dist = null;
   const c = app.view.map.getCenter();
@@ -42,7 +45,7 @@ function row(item, i) {
   } else {
     const r = item.result;
     badge = h('span', { class: 'badge' }, icon(KIND_ICON[r.kind] || 'map-pin'));
-    name = r.name; sub = r.kind === 'coords' || r.kind === 'address' || r.kind === 'street' ? (r.admin || KIND_LABEL[r.kind]) : [KIND_LABEL[r.kind], r.admin].filter(Boolean).join(' in ').replace('ZIP code in', 'ZIP code,');
+    name = r.name; sub = r.kind === 'address' || r.kind === 'street' ? addressLine(r) : r.kind === 'coords' ? (r.admin || KIND_LABEL[r.kind]) : [KIND_LABEL[r.kind], r.admin].filter(Boolean).join(' in ').replace('ZIP code in', 'ZIP code,');
     if (r.kind !== 'coords' && r.kind !== 'country') dist = distance({ lat: c.lat, lon: c.lng }, r);
   }
   return h('button', { class: 'result' + (i === active ? ' active' : ''), role: 'option', onMousedown: (e) => { e.preventDefault(); choose(item); } },
@@ -116,7 +119,7 @@ export async function lookup(text) {
     api('search:query', text, { lat: c.lat, lon: c.lng, limit: 4 }).catch(() => []),
     q.length >= 3 && !coords ? api('search:address', text, { lat: c.lat, lon: c.lng }).catch(() => null) : null,
   ]);
-  const a = ((addr && addr.results) || []).map((r) => ({ name: r.name, sub: r.admin || KIND_LABEL[r.kind], lat: r.lat, lon: r.lon, icon: KIND_ICON[r.kind] }));
+  const a = ((addr && addr.results) || []).map((r) => ({ name: r.name, sub: addressLine(r), lat: r.lat, lon: r.lon, icon: KIND_ICON[r.kind] }));
   const p = (places || []).filter((r) => r.kind !== 'country' && r.kind !== 'state').map((r) => ({ name: r.name, sub: [KIND_LABEL[r.kind], r.admin].filter(Boolean).join(' in ').replace('ZIP code in', 'ZIP code,'), lat: r.lat, lon: r.lon, icon: KIND_ICON[r.kind] || 'map-pin' }));
   const numbered = /^\s*\d+[a-z]?\s+\S/i.test(text);
   return [...out, ...(numbered ? [...a, ...p] : [...p.slice(0, a.length ? 3 : 4), ...a])].slice(0, 7).map((x) => ({ ...x, more: !!(addr && addr.more) }));
