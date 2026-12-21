@@ -1,8 +1,8 @@
 // Website settings. Change a value here and the pages pick it up. No rebuild is needed.
 window.OFFLINE_MAPS = {
   // Public link to the Windows installer. While this is empty, the download buttons say the link is coming.
-  windowsDownloadUrl: 'https://github.com/JTGVentures/GoSeek-USA-Maps/releases/download/v0.3.18/GoSeek-Offline-Maps-Setup-0.3.18.exe',
-  version: '0.3.18',
+  windowsDownloadUrl: 'https://github.com/JTGVentures/GoSeek-USA-Maps/releases/download/v0.3.19/GoSeek-Offline-Maps-Setup-0.3.19.exe',
+  version: '0.3.19',
 
   // The GoSeek GPS receiver. The shop page and checkout stay in "coming soon" mode until all three are set.
   receiverForSale: false,      // true when the receiver can be bought and shipped
