@@ -29,6 +29,9 @@ function choose(item) {
   app.hooks.addStopOr(() => app.hooks.openPlace({ name: r.name, lat: r.lat, lon: r.lon, kind: r.kind, admin: r.admin, bbox: r.bbox }, { fly: true }), { lat: r.lat, lon: r.lon, name: r.name });
 }
 
+// How far the corners of the map on screen are from its middle, in meters. Address search covers that much.
+function viewSpan() { try { const m = app.view.map; const c = m.getCenter(); const b = m.getBounds(); const d = distance({ lat: c.lat, lon: c.lng }, { lat: b.getNorth(), lon: b.getEast() }); return Number.isFinite(d) ? d : 0; } catch { return 0; } }
+
 // The line under an address in the list. A match that is well away from the town that was typed says how far, so it is not taken for one in that town.
 const addressLine = (r) => { const base = r.admin || KIND_LABEL[r.kind] || ''; return r.away ? `${base}${/\.$/.test(base) ? '' : '.'} ${formatDistance(r.away.m, units())} from the center of ${r.away.town}.` : base; };
 
@@ -91,14 +94,16 @@ async function run() {
     const a = addresses.map((r) => ({ type: 'result', result: r }));
     items = (numbered ? [...out, ...a, ...places] : [...out, ...places.slice(0, a.length ? 5 : 8), ...a]).slice(0, 10);
     active = items.length ? 0 : -1;
-    render(null, pending ? 'Looking through the streets near here' : app.packs.some((p) => p.kind === 'detail') ? 'Nothing found. Try a street with a town or ZIP code, for example 100 State St, Albany. Street search covers the area on screen or the town you type.' : 'Nothing found. Street addresses need a street-level map: download one in Settings, Maps. Towns, ZIP codes and coordinates work now.');
+    render(null, pending ? 'Looking through the streets on this part of the map' : app.packs.some((p) => p.kind === 'detail') ? 'No matches' : 'No matches. Street addresses need a street-level map: Settings, Maps.');
   };
   show([], false);
   // street addresses come from the downloaded map; a large area is read in steps, so ask again while it is still reading
   if (text.length < 3 || coords) return;
-  for (let round = 0; round < 12; round++) {
+  // the part of the map on screen is searched, so a zoomed-out map means more to read: keep asking until it has all been read
+  const span = viewSpan();
+  for (let round = 0; round < 240; round++) {
     let res;
-    try { res = await api('search:address', text, { lat: c.lat, lon: c.lng }); } catch (e) { return; }
+    try { res = await api('search:address', text, { lat: c.lat, lon: c.lng, span }); } catch (e) { return; }
     if (my !== seq || !res || res.stale) return;
     show(res.results || [], !!res.more && !(res.results || []).length);
     if (!res.more) return;
@@ -117,12 +122,14 @@ export async function lookup(text) {
   const c = app.view.map.getCenter();
   const [places, addr] = await Promise.all([
     api('search:query', text, { lat: c.lat, lon: c.lng, limit: 4 }).catch(() => []),
-    q.length >= 3 && !coords ? api('search:address', text, { lat: c.lat, lon: c.lng }).catch(() => null) : null,
+    q.length >= 3 && !coords ? api('search:address', text, { lat: c.lat, lon: c.lng, span: viewSpan() }).catch(() => null) : null,
   ]);
   const a = ((addr && addr.results) || []).map((r) => ({ name: r.name, sub: addressLine(r), lat: r.lat, lon: r.lon, icon: KIND_ICON[r.kind] }));
   const p = (places || []).filter((r) => r.kind !== 'country' && r.kind !== 'state').map((r) => ({ name: r.name, sub: [KIND_LABEL[r.kind], r.admin].filter(Boolean).join(' in ').replace('ZIP code in', 'ZIP code,'), lat: r.lat, lon: r.lon, icon: KIND_ICON[r.kind] || 'map-pin' }));
   const numbered = /^\s*\d+[a-z]?\s+\S/i.test(text);
-  return [...out, ...(numbered ? [...a, ...p] : [...p.slice(0, a.length ? 3 : 4), ...a])].slice(0, 7).map((x) => ({ ...x, more: !!(addr && addr.more) }));
+  const list = [...out, ...(numbered ? [...a, ...p] : [...p.slice(0, a.length ? 3 : 4), ...a])].slice(0, 7).map((x) => ({ ...x, more: !!(addr && addr.more) }));
+  list.more = !!(addr && addr.more); // still reading the area: ask again, also when nothing has been found yet
+  return list;
 }
 
 export function initSearch() {

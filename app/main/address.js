@@ -15,6 +15,10 @@ const latOf = (wy) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * wy) / WORLD))) * 
 const wxOf = (lon) => ((lon + 180) / 360) * WORLD;
 const wyOf = (lat) => { const s = Math.sin((lat * Math.PI) / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * WORLD; };
 const mpu = (wy) => (EARTH / WORLD) * Math.cos((latOf(wy) * Math.PI) / 180);
+// How far a search with no town or ZIP code typed looks from the middle of the map, in meters: NEAR at least, the part of the map
+// on screen when that is more, WIDE at most. Maps that add up to no more than SMALL_COVER z14 tiles (a state or two) are
+// searched whole when the map is zoomed out past WIDE. One search reads MAX_TILES tiles at most.
+const NEAR = 14000; const WIDE = 170000; const SMALL_COVER = 60000; const MAX_TILES = 25000;
 // meters between two spots given as { lat, lon }
 const between = (a, b) => Math.hypot((a.lat - b.lat) * 111320, (a.lon - b.lon) * 111320 * Math.cos((a.lat * Math.PI) / 180));
 
@@ -41,7 +45,8 @@ class AddressSearch {
     this.areas = null;
     if (zipAreas) { try { this.areas = new ZipAreas(zipAreas); } catch { this.areas = null; } }
     this.files = files.filter((f) => f.header.maxZoom >= 14);
-    this.streetCache = new Map(); // z14 tile key -> [{ name, tokens, lon, lat }]
+    this.streetCache = new Map(); // z14 tile key -> [{ name, tokens, lon, lat }], for the tiles used lately
+    this.liteCache = new Map(); // z14 tile key -> the words of its street names as one short text, for every tile read so far
     this.tileData = new Map(); // small LRU of decoded tiles
     this.job = null;
     this.zips = []; this.zipByCode = new Map(); this.zipGrid = new Map(); this.cities = new Map(); this.states = new Map(); this.stateCodes = new Map();
@@ -133,6 +138,18 @@ class AddressSearch {
     this.streetCache.set(key, list);
     if (this.streetCache.size > 6000) this.streetCache.delete(this.streetCache.keys().next().value);
     return list;
+  }
+
+  // The words of one tile's street names as one short text (" hudson ave\n lower hudson ave"). A wide search looks through
+  // thousands of tiles; this is small enough to keep for all of them, and tells at once whether a tile can hold the street typed.
+  lite(x, y) {
+    const key = x * 65536 + y; let b = this.liteCache.get(key);
+    if (b === undefined) {
+      b = this.streets(x, y).map((st) => ' ' + st.tokens.join(' ')).join('\n');
+      this.liteCache.set(key, b);
+      if (this.liteCache.size > MAX_TILES + 8000) this.liteCache.delete(this.liteCache.keys().next().value);
+    }
+    return b;
   }
 
   remember(key, make) {
@@ -255,7 +272,7 @@ class AddressSearch {
     return this.run(p.alt, opts);
   }
 
-  run(p, { lat, lon, budget = 260 } = {}) {
+  run(p, { lat, lon, span, budget = 260 } = {}) {
     if (!p.streetTokens.length || !p.streetTokens.some((t) => /[a-z]/.test(t) || /\d/.test(t))) return { results: [], more: false };
     if (p.streetTokens.join('').length < 2) return { results: [], more: false };
     let center = { lat, lon }; let radius = 14000; let stateBox = null; let stateCode = p.hint && (p.hint.code || (p.hint.state && p.hint.state.code)) || null;
@@ -264,14 +281,19 @@ class AddressSearch {
       else { center = { lat: p.hint.lat, lon: p.hint.lon }; radius = p.hint.radius; }
     }
     if (!Number.isFinite(center.lat) || !Number.isFinite(center.lon)) return { results: [], more: false };
-    const cwx = wxOf(center.lon); const cwy = wyOf(center.lat); const s = TILE * 2; const tiles = [];
-    const rUnits = radius / mpu(cwy); const x0 = Math.floor((cwx - rUnits) / s); const x1 = Math.floor((cwx + rUnits) / s); const y0 = Math.floor((cwy - rUnits) / s); const y1 = Math.floor((cwy + rUnits) / s);
-    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const d = Math.hypot((x + 0.5) * s - cwx, (y + 0.5) * s - cwy); if (d <= rUnits + s) tiles.push([d, x, y]); }
-    tiles.sort((a, b) => a[0] - b[0]);
-    const started = Date.now(); let more = false; const hits = [];
+    // No town, ZIP code or state typed: the search covers the part of the map on screen (span is how far the corners of the
+    // screen are from its middle), not only the few miles around the middle. Zoomed far out, with maps for a small area only,
+    // it covers all of them, so an address is found wherever the map happens to be looking.
+    let everywhere = false;
+    if (!p.hint && Number.isFinite(span) && span > NEAR) { if (span > WIDE && this.coverTiles() <= SMALL_COVER) everywhere = true; else radius = Math.min(span, WIDE); }
+    const cwx = wxOf(center.lon); const cwy = wyOf(center.lat); const s = TILE * 2;
+    const tiles = this.tilesAround(cwx, cwy, radius, everywhere);
+    const started = Date.now(); let more = false; const hits = []; const needles = p.streetTokens.map((t) => ' ' + t);
     for (const [, x, y] of tiles) {
       const key = x * 65536 + y;
-      if (!this.streetCache.has(key) && Date.now() - started > budget) { more = true; continue; }
+      if (!this.liteCache.has(key) && Date.now() - started > budget) { more = true; continue; }
+      const words = this.lite(x, y);
+      if (!words || !needles.every((n) => words.includes(n))) continue; // no street here has every typed word
       for (const st of this.streets(x, y)) {
         const sc = AddressSearch.match(p.streetTokens, st.tokens);
         if (sc < 0) continue;
@@ -280,7 +302,7 @@ class AddressSearch {
       }
     }
     // keep reading the rest of the area in the background so the next keystroke finds it ready
-    this.job = more ? tiles.filter(([, x, y]) => !this.streetCache.has(x * 65536 + y)).map(([, x, y]) => [x, y]) : null;
+    this.job = more ? tiles.filter(([, x, y]) => !this.liteCache.has(x * 65536 + y)).map(([, x, y]) => [x, y]) : null;
 
     // group by street name, then by stretches of neighbouring tiles (the same name can exist in two towns)
     const byName = new Map();
@@ -300,10 +322,16 @@ class AddressSearch {
     const asked = p.hint || p.wanted || null; // the town or ZIP code that was typed, also when the search had to look beyond it
     const zipWanted = asked && asked.zip ? asked.zip : null; const townWanted = asked && asked.town ? asked : null;
     const results = []; const byPoint = new Map();
-    for (const g of groups.slice(0, 7)) {
+    // With a house number typed, a wide search can meet the same street name in many towns. The first seven are listed as before;
+    // beyond those, up to forty are looked through for the number itself, so the address is found even when its street is not
+    // among the nearest of that name. Looking stops after six addresses or a fifth of a second.
+    const lookStart = Date.now(); let addresses = 0;
+    for (const [gi, g] of groups.slice(0, p.number ? 40 : 7).entries()) {
       let found = [];
-      if (p.number && results.length < 5) found = this.locate(g, p.number, cwx, cwy, zipWanted, townWanted ? townWanted.town : null);
-      if (!found.length) found = [{ kind: 'street', name: g.name, lat: g.near.st.lat, lon: g.near.st.lon, number: null }];
+      if (p.number && (gi < 7 ? results.length < 5 : addresses < 6 && Date.now() - lookStart < 200)) found = this.locate(g, p.number, cwx, cwy, zipWanted, townWanted ? townWanted.town : null);
+      if (gi >= 7) found = found.filter((r) => r.kind === 'address' && !r.between);
+      else if (!found.length) found = [{ kind: 'street', name: g.name, lat: g.near.st.lat, lon: g.near.st.lon, number: null }];
+      addresses += found.filter((r) => r.kind === 'address').length;
       for (const r of found) {
         const z = r.z !== undefined ? r.z : this.zipAt(r.lat, r.lon); const lineM = r.lineM; delete r.z; delete r.inZip; delete r.far; delete r.lineM; delete r.order; delete r.groupFar;
         if (stateCode && z && z.place && !z.place.endsWith(', ' + stateCode)) continue; // the typed state rules out look-alike streets next door
@@ -332,6 +360,42 @@ class AddressSearch {
     results.sort((a, b) => ((b.kind === 'address') - (a.kind === 'address')));
     return { results: results.slice(0, 6), more };
   }
+
+  // The z14 tiles to look through, nearest first: those within radius meters of the middle, or every tile of the downloaded
+  // maps when everywhere is set. Beyond the usual few miles only tiles inside a downloaded map are listed, and no more than
+  // MAX_TILES. The list is kept between calls, because the same search is asked again while the area is still being read.
+  tilesAround(cwx, cwy, radius, everywhere) {
+    const s = TILE * 2; const cx = Math.floor(cwx / s); const cy = Math.floor(cwy / s); const key = `${cx},${cy},${everywhere ? 'all' : Math.round(radius)}`;
+    if (this.lastTiles && this.lastTiles.key === key) return this.lastTiles.tiles;
+    const tiles = []; const rUnits = radius / mpu(cwy); const wide = everywhere || radius > NEAR;
+    const boxes = wide ? this.coverBoxes() : null;
+    const add = (x0, x1, y0, y1, inCircle) => { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const d = Math.hypot((x + 0.5) * s - cwx, (y + 0.5) * s - cwy); if (!inCircle || d <= rUnits + s) tiles.push([d, x, y]); } };
+    if (!wide) add(Math.floor((cwx - rUnits) / s), Math.floor((cwx + rUnits) / s), Math.floor((cwy - rUnits) / s), Math.floor((cwy + rUnits) / s), true);
+    else {
+      const seen = new Set(); const before = tiles.length;
+      for (const b of boxes) {
+        const x0 = everywhere ? b.x0 : Math.max(b.x0, Math.floor((cwx - rUnits) / s)); const x1 = everywhere ? b.x1 : Math.min(b.x1, Math.floor((cwx + rUnits) / s));
+        const y0 = everywhere ? b.y0 : Math.max(b.y0, Math.floor((cwy - rUnits) / s)); const y1 = everywhere ? b.y1 : Math.min(b.y1, Math.floor((cwy + rUnits) / s));
+        add(x0, x1, y0, y1, !everywhere);
+      }
+      // two maps can overlap: each tile once
+      for (let i = tiles.length - 1; i >= before; i--) { const k = tiles[i][1] * 65536 + tiles[i][2]; if (seen.has(k)) tiles.splice(i, 1); else seen.add(k); }
+    }
+    tiles.sort((a, b) => a[0] - b[0]);
+    if (tiles.length > MAX_TILES) tiles.length = MAX_TILES;
+    this.lastTiles = { key, tiles };
+    return tiles;
+  }
+  // The downloaded street-level maps as ranges of z14 tiles, and how many tiles that is in all.
+  coverBoxes() {
+    if (!this.boxes) {
+      const s = TILE * 2;
+      this.boxes = this.files.map((f) => f.header).filter((h) => h && Number.isFinite(h.minLon) && Number.isFinite(h.maxLat) && h.maxLon > h.minLon && h.maxLat > h.minLat)
+        .map((h) => ({ x0: Math.floor(wxOf(h.minLon) / s), x1: Math.floor(wxOf(h.maxLon) / s), y0: Math.floor(wyOf(Math.min(85, h.maxLat)) / s), y1: Math.floor(wyOf(Math.max(-85, h.minLat)) / s) }));
+    }
+    return this.boxes;
+  }
+  coverTiles() { let n = 0; for (const b of this.coverBoxes()) n += (b.x1 - b.x0 + 1) * (b.y1 - b.y0 + 1); return n; }
 
   topCity(stateName) {
     let best = null;
@@ -433,7 +497,7 @@ class AddressSearch {
   pump(ms = 40) {
     if (!this.job || !this.job.length) { this.job = null; return false; }
     const started = Date.now();
-    while (this.job.length && Date.now() - started < ms) { const [x, y] = this.job.shift(); this.streets(x, y); }
+    while (this.job.length && Date.now() - started < ms) { const [x, y] = this.job.shift(); this.lite(x, y); }
     return this.job.length > 0;
   }
 }

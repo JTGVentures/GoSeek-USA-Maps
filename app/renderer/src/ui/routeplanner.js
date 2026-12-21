@@ -161,11 +161,11 @@ export async function openRoutePlanner(route, seed = [], { finishPinned = false,
     const run = debounce(async () => {
       const mine = ++seq; const text = input.value;
       if (text.trim().length < 2) { items = app.view.me ? [{ me: true, name: 'My location', sub: 'The blue dot', icon: 'locate' }] : []; active = 0; return paint(); }
-      for (let round = 0; round < 6; round++) {
+      for (let round = 0; round < 200; round++) { // a zoomed-out map means a wide area to read: keep asking until it is all read
         const found = await lookup(text);
         if (mine !== seq || document.activeElement !== input) return;
         items = found; active = 0; paint();
-        if (!found.length || !found[0].more) return;
+        if (!found.more) return;
         await new Promise((res) => setTimeout(res, 250));
         if (mine !== seq) return;
       }

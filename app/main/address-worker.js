@@ -30,7 +30,7 @@ parentPort.on('message', (m) => {
   }
   if (m.type === 'query') {
     let result;
-    try { result = engine && files.length ? engine.query(m.text, { lat: m.lat, lon: m.lon }) : { results: [], more: false, noMap: true }; } catch (e) { result = { results: [], more: false, error: e.message }; }
+    try { result = engine && files.length ? engine.query(m.text, { lat: m.lat, lon: m.lon, span: m.span }) : { results: [], more: false, noMap: true }; } catch (e) { result = { results: [], more: false, error: e.message }; }
     parentPort.postMessage({ id: m.id, result });
     if (result.more && !pumping) { pumping = true; setImmediate(pump); }
   }

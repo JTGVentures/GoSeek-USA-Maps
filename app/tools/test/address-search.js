@@ -40,7 +40,7 @@ const NUMBERS = [
 // A search engine that reads the made-up plan instead of map tiles. Everything else is the app's own code.
 class Planned extends AddressSearch {
   constructor(opts, { covered = true } = {}) {
-    super({ ...opts, files: [{ header: { maxZoom: 15 }, tile: () => null, close() {} }] });
+    super({ ...opts, files: [{ header: { maxZoom: 15, minLon: -74.0, minLat: 42.5, maxLon: -73.5, maxLat: 42.9 }, tile: () => null, close() {} }] }); // a made-up map of the Albany area
     this.isCovered = covered; this.byTile = new Map(); this.lines = new Map(); this.points = new Map();
     const s = TILE * 2;
     STREETS.forEach(([name, a, b], i) => {
@@ -114,6 +114,14 @@ function run(assets = path.join(__dirname, '../../assets')) {
     // a town typed whose middle is far off: the part of the map on screen is searched too, and the line says how far the match is from that town
     r = ask('300 Hudson Avenue, Saratoga Springs', ALBANY); check('nothing around the town typed, map looking nearby: the match on screen is given, with how far it is from that town', r[0] && r[0].name === '300 Hudson Avenue' && r[0].away && r[0].away.town === 'Saratoga Springs' && r[0].away.m > 30000, line(r) + ' ' + JSON.stringify(r[0] && r[0].away));
     r = ask('300 Hudson Avenue, Saratoga Springs', COLORADO); check('the same search with the map far away finds nothing rather than a guess', r.length === 0, line(r));
+    // the search covers the part of the map on screen, not only the few miles around its middle
+    const NORTH20 = { lat: 42.86, lon: -73.76 }; // about 14 miles north of the address
+    r = ask('300 Hudson Avenue', NORTH20); check('with no screen size given, only the few miles around the middle are searched', r.length === 0, line(r));
+    r = ask('300 Hudson Avenue', { ...NORTH20, span: 9000 }); check('zoomed in on a place 14 miles away, the address is not on screen and is not found', r.length === 0, line(r));
+    r = ask('300 Hudson Avenue', { ...NORTH20, span: 45000 }); check('zoomed out so the address is on screen, it is found', r[0] && r[0].name === '300 Hudson Avenue' && r[0].kind === 'address', line(r));
+    r = ask('300 Hud', { ...NORTH20, span: 45000 }); check('the same with the street only partly typed', r[0] && r[0].name === '300 Hudson Avenue', line(r));
+    r = ask('300 Hudson Avenue', { ...COLORADO, span: 2500000 }); check('zoomed out to the whole country with one small map: the whole map is searched and the address is found', r[0] && r[0].name === '300 Hudson Avenue' && r[0].kind === 'address', line(r));
+    r = ask('50 2nd Avenue', { ...COLORADO, span: 2500000 }); check('from the whole country, the same address in two towns gives both', r.filter((x) => x.name === '50 2nd Avenue' && x.kind === 'address').length === 2, line(r));
     // 3. a town name shared with a bigger town elsewhere
     r = ask('100 State Street, Troy', ALBANY); check('"100 State Street, Troy" near Troy, New York means that Troy', near(r[0], 42.729), line(r));
     r = ask('100 State Street, Troy', COLORADO); check('from far away it means the Troy inside a downloaded map', near(r[0], 42.729), line(r));

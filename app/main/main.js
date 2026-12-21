@@ -311,7 +311,7 @@ function handlers() {
   h('search:address', (text, opts) => {
     const t = String(text || '').slice(0, 120); const o = opts || {};
     if (t.trim().length < 3) return { results: [], more: false };
-    return addressQuery({ text: t, lat: Number(o.lat), lon: Number(o.lon) });
+    return addressQuery({ text: t, lat: Number(o.lat), lon: Number(o.lon), span: Number(o.span) });
   });
 
   h('file:saveText', async ({ title, defaultName, text, extension }) => {
