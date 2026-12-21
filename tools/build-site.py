@@ -136,7 +136,7 @@ PAGES['index'] = dict(
         <ul class="trust"><li>{icon('check')}No account</li><li>{icon('check')}No tracking</li><li>{icon('check')}Works offline</li></ul>
       </div>
       <div class="hero-media">
-        {win('directions', 'GoSeek Offline Maps showing directions between two addresses near Albany, New York, with three ways to go drawn on the map, each with its time.', lazy=False)}
+        {win('directions', 'GoSeek Offline Maps showing directions between two addresses in Albany, New York, with three ways to go drawn on the map, each with its time.', lazy=False)}
         <div class="chip one"><b class="go">{icon('offline')}</b><div>Offline<small>The map is not using the internet</small></div></div>
         <div class="chip two"><b class="blue">{icon('lock')}</b><div>Location is off<small>Until you turn it on with your password</small></div></div>
       </div>
