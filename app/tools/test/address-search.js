@@ -23,7 +23,7 @@ const STREETS = [
   ['Elm Court', [42.6600, -73.7800], [42.6610, -73.7780]],
   ['Main Street', [42.7060, -73.6990], [42.7100, -73.6950]],
 ];
-// House numbers: [street, which of its lines, number, how far along the line (0 to 1)].
+// House numbers: [street, which of its lines, number, how far along the line (0 to 1), how far off the line in degrees (about 9 m unless given)].
 const NUMBERS = [
   ['Broadway', 0, '598', 0.096], ['Broadway', 0, '600', 0.098], ['Broadway', 0, '575', 0.088], ['Broadway', 0, '625', 0.108], // downtown Albany
   ['Broadway', 0, '600', 0.722], ['Broadway', 0, '601', 0.724], ['Broadway', 0, '575', 0.700], // the next town north
@@ -34,6 +34,7 @@ const NUMBERS = [
   ['Elm Court', 0, '12', 0.50],
   ['Main Street', 0, '1', 0.10],
   ['New Broadway', 0, '700', 0.2],
+  ['State Street', 1, '100', 0.05, 0.0005], // the same number about 55 m off the street, like a house on a side street close by
 ];
 
 // A search engine that reads the made-up plan instead of map tiles. Everything else is the app's own code.
@@ -52,9 +53,9 @@ class Planned extends AddressSearch {
         if (!rows.has(name + '#' + i)) rows.set(name + '#' + i, { name, tokens: tokensOf(name), lon: +lon.toFixed(5), lat: +lat.toFixed(5), line });
       }
     });
-    for (const [name, which, n, t] of NUMBERS) {
+    for (const [name, which, n, t, off] of NUMBERS) {
       const [, a, b] = STREETS.filter((st) => st[0] === name)[which];
-      const lat = a[0] + (b[0] - a[0]) * t + 0.00008; const lon = a[1] + (b[1] - a[1]) * t; const wx = wxOf(lon); const wy = wyOf(lat); // about 9 m off the line, like a doorway
+      const lat = a[0] + (b[0] - a[0]) * t + (off || 0.00008); const lon = a[1] + (b[1] - a[1]) * t; const wx = wxOf(lon); const wy = wyOf(lat); // about 9 m off the line, like a doorway
       const key = Math.floor(wx / TILE) * 65536 + Math.floor(wy / TILE);
       let rows = this.points.get(key); if (!rows) this.points.set(key, rows = []);
       rows.push([n, wx, wy]);
@@ -105,6 +106,14 @@ function run(assets = path.join(__dirname, '../../assets')) {
     r = ask('598 Broadway, Albany', ALBANY); check('an exact number is not replaced by an estimate', r[0] && r[0].name === '598 Broadway' && !/Estimated/.test(r[0].admin) && near(r[0], 42.652), line(r));
     r = ask('99999 Broadway, Albany', ALBANY); check('a number that is nowhere on the street gives the street, with a note', r[0] && r[0].kind === 'street' && r[0].name === 'Broadway' && /No house numbers/.test(r[0].admin), line(r));
     r = ask('Hudson Avenue', ALBANY); check('a street with no number gives the street', r[0] && r[0].kind === 'street' && r[0].name === 'Hudson Avenue', line(r));
+    // the map does not say which street a number belongs to: within one ZIP code area the one closest to the street comes first
+    r = ask('100 State Street, Troy', TROY); const troy = r.filter((x) => x.name === '100 State Street' && x.zip === r[0].zip);
+    check('the same number twice in one ZIP code area: the one on the street first, the one off it second', troy.length === 2 && Math.abs(troy[0].lon + 73.690) < 0.001 && Math.abs(troy[1].lon + 73.6936) < 0.001, line(r));
+    // an estimate is added beside an exact match only for the place that was asked for
+    r = ask('601 Broadway', ALBANY); check('"601 Broadway" with no town or ZIP code gives the exact one and no estimate', r[0] && r[0].name === '601 Broadway' && !r.some((x) => /Estimated/.test(x.admin)), line(r));
+    // a town typed whose middle is far off: the part of the map on screen is searched too, and the line says how far the match is from that town
+    r = ask('300 Hudson Avenue, Saratoga Springs', ALBANY); check('nothing around the town typed, map looking nearby: the match on screen is given, with how far it is from that town', r[0] && r[0].name === '300 Hudson Avenue' && r[0].away && r[0].away.town === 'Saratoga Springs' && r[0].away.m > 30000, line(r) + ' ' + JSON.stringify(r[0] && r[0].away));
+    r = ask('300 Hudson Avenue, Saratoga Springs', COLORADO); check('the same search with the map far away finds nothing rather than a guess', r.length === 0, line(r));
     // 3. a town name shared with a bigger town elsewhere
     r = ask('100 State Street, Troy', ALBANY); check('"100 State Street, Troy" near Troy, New York means that Troy', near(r[0], 42.729), line(r));
     r = ask('100 State Street, Troy', COLORADO); check('from far away it means the Troy inside a downloaded map', near(r[0], 42.729), line(r));

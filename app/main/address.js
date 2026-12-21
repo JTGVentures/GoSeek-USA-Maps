@@ -15,6 +15,8 @@ const latOf = (wy) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * wy) / WORLD))) * 
 const wxOf = (lon) => ((lon + 180) / 360) * WORLD;
 const wyOf = (lat) => { const s = Math.sin((lat * Math.PI) / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * WORLD; };
 const mpu = (wy) => (EARTH / WORLD) * Math.cos((latOf(wy) * Math.PI) / 180);
+// meters between two spots given as { lat, lon }
+const between = (a, b) => Math.hypot((a.lat - b.lat) * 111320, (a.lon - b.lon) * 111320 * Math.cos((a.lat * Math.PI) / 180));
 
 const fold = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
 const SHORT = {
@@ -205,7 +207,14 @@ class AddressSearch {
       if (streetTokens.length > 1 && /^\d+[a-z]?$/.test(streetTokens[0]) && !(streetTokens.length === 2 && SUFFIXES.has(streetTokens[1]))) { number = streetTokens[0]; streetTokens = streetTokens.slice(1); }
       return { number, streetTokens, hint };
     };
-    if (parts.length > 1) return split(tokensOf(parts[0] || ''), place((fold(parts.slice(1).join(' ')).match(/[a-z0-9]+/g) || [])));
+    if (parts.length > 1) {
+      const hint = place((fold(parts.slice(1).join(' ')).match(/[a-z0-9]+/g) || []));
+      const first = split(tokensOf(parts[0] || ''), hint);
+      // A big city's name is on the mail of places well outside it ("Atlanta" on an address 20 miles north). When nothing is found
+      // around the town or ZIP code typed and the map is looking at the same area, the part of the map on screen is searched too.
+      if (hint && Number.isFinite(hint.lat) && at && Number.isFinite(at.lat) && Number.isFinite(at.lon) && between(hint, at) < 60000) first.alt = { ...split(tokensOf(parts[0] || ''), null), wanted: hint };
+      return first;
+    }
     const plain = split(tokensOf(parts[0] || ''), null);
     // no commas: see whether the last one to three words name a town, a ZIP code or a state
     for (const n of [4, 3, 2, 1]) {
@@ -288,22 +297,23 @@ class AddressSearch {
       }
     }
     groups.sort((a, b) => (b.sc - a.sc) || (a.meters - b.meters));
-    const zipWanted = p.hint && p.hint.zip ? p.hint.zip : null; const townWanted = p.hint && p.hint.town ? p.hint.town : null;
+    const asked = p.hint || p.wanted || null; // the town or ZIP code that was typed, also when the search had to look beyond it
+    const zipWanted = asked && asked.zip ? asked.zip : null; const townWanted = asked && asked.town ? asked : null;
     const results = []; const byPoint = new Map();
     for (const g of groups.slice(0, 7)) {
       let found = [];
-      if (p.number && results.length < 5) found = this.locate(g, p.number, cwx, cwy, zipWanted);
+      if (p.number && results.length < 5) found = this.locate(g, p.number, cwx, cwy, zipWanted, townWanted ? townWanted.town : null);
       if (!found.length) found = [{ kind: 'street', name: g.name, lat: g.near.st.lat, lon: g.near.st.lon, number: null }];
       for (const r of found) {
-        const z = r.z !== undefined ? r.z : this.zipAt(r.lat, r.lon); const lineM = r.lineM; delete r.z; delete r.inZip; delete r.far; delete r.lineM;
+        const z = r.z !== undefined ? r.z : this.zipAt(r.lat, r.lon); const lineM = r.lineM; delete r.z; delete r.inZip; delete r.far; delete r.lineM; delete r.order; delete r.groupFar;
         if (stateCode && z && z.place && !z.place.endsWith(', ' + stateCode)) continue; // the typed state rules out look-alike streets next door
         const where = z ? (z.exact ? `${z.place} ${z.zip}`.trim() : `${z.place}, near ZIP ${z.zip}`) : '';
         if (z) { r.zip = z.zip; r.zipExact = z.exact; }
         r.distance_m = Math.hypot(wxOf(r.lon) - cwx, wyOf(r.lat) - cwy) * mpu(cwy);
         // a ZIP code was typed and this match lies outside its area: say so, so a look-alike in the next town is not taken for the one asked for
         const outside = r.kind === 'address' && zipWanted && z && z.exact && z.zip !== zipWanted ? `Outside the ${zipWanted} area.` : '';
-        // a town was typed and this match has another town's name and is well away from it: the list says how far
-        if (r.kind === 'address' && townWanted && z && z.place && fold(z.place.split(',')[0]) !== fold(townWanted) && r.distance_m > 3000) r.away = { m: Math.round(r.distance_m), town: townWanted };
+        // a town was typed and this match carries another town's name and is not right in the middle of it: the list says how far
+        if (r.kind === 'address' && townWanted && z && z.place && fold(z.place.split(',')[0]) !== fold(townWanted.town)) { const d = between(r, townWanted); if (d > 1000) r.away = { m: Math.round(d), town: townWanted.town }; }
         // the town and ZIP code come first, then any note, so the town is never the part that is cut off in a narrow list
         const note = r.between ? `Estimated between ${r.between[0]} and ${r.between[1]}.` : r.kind === 'address' ? '' : r.near ? `Closest number on the map is ${r.near}.` : p.number ? 'No house numbers on the map for this street.' : '';
         const notes = [note, outside].filter(Boolean).join(' ');
@@ -330,9 +340,9 @@ class AddressSearch {
   }
 
   // Find a house number along one stretch of a street. The same number can repeat where a street runs on through
-  // several towns, so every place it is found is returned: inside the typed ZIP code area first when one was typed,
+  // several towns, so each place it is found is returned: inside the typed ZIP code area first when one was typed,
   // then nearest to the middle of the search (the typed town, or where the map is looking).
-  locate(group, number, cwx, cwy, zipWanted) {
+  locate(group, number, cwx, cwy, zipWanted, townWanted) {
     const want = fold(number); const wantN = parseInt(want, 10);
     const tiles = group.tiles.slice().sort((a, b) => Math.hypot(wxOf(a.st.lon) - cwx, wyOf(a.st.lat) - cwy) - Math.hypot(wxOf(b.st.lon) - cwx, wyOf(b.st.lat) - cwy)).slice(0, 40);
     const lines = []; const seen = new Set(); const cand = [];
@@ -354,10 +364,18 @@ class AddressSearch {
     const apart = (a, b) => Math.hypot(a.wx - b.wx, a.wy - b.wy) * m;
     const spot = (c) => { const lat = +latOf(c.wy).toFixed(6); const lon = +lonOf(c.wx).toFixed(6); const z = this.zipAt(lat, lon); return { lat, lon, z, far: Math.hypot(c.wx - cwx, c.wy - cwy) * m, inZip: !!(zipWanted && z && z.zip === zipWanted) }; };
     const name = `${number.toUpperCase()} ${group.name}`;
-    // the number itself, once for each place it is found: points within 150 m of each other are the same building or lot
+    // The number itself, for each ZIP code area it is found in. The map does not say which street a house number belongs to,
+    // so a house on a side street close by can carry the same number. Within one ZIP code area the one closest to this street
+    // is the likeliest and comes first; one other is kept below it in case it is the one meant. Points within 150 m of each
+    // other are the same building or lot. In another ZIP code area it is another place, and gets its own line.
     const places = [];
-    for (const c of cand.filter((q) => q.exact).sort((a, b) => a.d - b.d)) if (!places.some((q) => apart(q, c) < 150)) places.push(c);
-    const out = places.map((c) => ({ kind: 'address', name, number, lineM: c.d, ...spot(c) }));
+    for (const c of cand.filter((q) => q.exact).sort((a, b) => a.d - b.d)) {
+      if (places.some((q) => apart(q, c) < 150)) continue;
+      const sp = spot(c); const key = sp.z ? sp.z.zip : null; const same = key ? places.filter((q) => q.key === key) : [];
+      if (same.length >= 2) continue;
+      places.push({ ...c, key, sp, order: same.length, groupFar: same.length ? same[0].sp.far : sp.far });
+    }
+    const out = places.map((c) => ({ kind: 'address', name, number, lineM: c.d, order: c.order, groupFar: c.groupFar, ...c.sp }));
     // not on the map at that spot: estimate it between the nearest numbers on either side. Where the number repeats in several
     // towns the pair nearest the middle of the search is used.
     const pairs = [];
@@ -368,11 +386,15 @@ class AddressSearch {
       const best = pairs.filter((q) => apart(q, nearest) < 600).sort((a, b) => a.gap - b.gap)[0];
       const t = (wantN - best.lo.num) / (best.up.num - best.lo.num);
       const est = { wx: best.lo.wx + t * (best.up.wx - best.lo.wx), wy: best.lo.wy + t * (best.up.wy - best.lo.wy) };
-      const e = { kind: 'address', name, number, between: [best.lo.n.toUpperCase(), best.up.n.toUpperCase()], ...spot(est) };
-      // beside exact matches an estimate is listed only when it is the likelier place: nearer the middle of the search than all of them, with close numbers on both sides
-      if (!out.length || (best.gap <= 50 && !places.some((q) => apart(q, est) < 1000) && out.every((o) => e.far < o.far))) out.push(e);
+      const e = { kind: 'address', name, number, between: [best.lo.n.toUpperCase(), best.up.n.toUpperCase()], order: 0, ...spot(est) }; e.groupFar = e.far;
+      // Beside exact matches an estimate is listed only for the place that was asked for: it lies in the ZIP code typed, or carries
+      // the name of the town typed and is nearer the middle of it than every exact match. It must also be in a ZIP code area none
+      // of the exact matches is in, with close numbers on both sides. Anywhere else an estimate next to an exact match is a guess too many.
+      const ez = e.z ? e.z.zip : null; const etown = e.z && e.z.place ? fold(e.z.place.split(',')[0]) : null;
+      const askedFor = (zipWanted && ez === zipWanted) || (townWanted && etown === fold(townWanted) && out.every((o) => e.far < o.groupFar));
+      if (!out.length || (best.gap <= 50 && ez && !places.some((q) => q.key === ez) && askedFor)) out.push(e);
     }
-    if (out.length) return out.sort((a, b) => (b.inZip - a.inZip) || (a.far - b.far)).slice(0, 3);
+    if (out.length) return out.sort((a, b) => (b.inZip - a.inZip) || (a.groupFar - b.groupFar) || (a.order - b.order)).slice(0, 4);
     const near = cand.sort((a, b) => Math.abs(a.num - wantN) - Math.abs(b.num - wantN) || a.d - b.d)[0];
     if (near) return [{ kind: 'street', name: group.name, lat: +latOf(near.wy).toFixed(6), lon: +lonOf(near.wx).toFixed(6), near: near.n.toUpperCase(), number: null }];
     return [];
