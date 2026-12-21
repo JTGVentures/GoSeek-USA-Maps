@@ -157,7 +157,10 @@ module.exports = async (t) => {
     await t.clickText('Capture', '#chips'); await t.sleep(1500);
     await t.clickText('Landscape', '#capture'); await t.sleep(400);
     check('nothing is printed over the map on a PDF page', await t.js(`(() => { const c = document.querySelector('.cap-credit'); return !!c && getComputedStyle(c).display === 'none'; })()`));
-    await t.clickText('Save', '#capture'); await t.sleep(6000);
+    await t.clickText('Save', '#capture');
+    // a slow machine can take a while to make the page: wait for the file, up to 40 seconds
+    for (let i = 0; i < 80; i++) { await t.sleep(500); if (fs.readdirSync(outDir).some((f) => f.endsWith('.pdf')) && !(await t.js(`!!document.querySelector('#capture')`))) break; }
+    await t.sleep(1500);
     const pages = fs.readdirSync(outDir).filter((f) => f.endsWith('.pdf'));
     check('Capture saves a PDF page and closes', pages.length === 1 && fs.statSync(path.join(outDir, pages[0])).size > 20000 && !(await t.js(`!!document.querySelector('#capture')`)), pages.join() + ' ' + (pages[0] ? fs.statSync(path.join(outDir, pages[0])).size : 0));
     check('no renderer errors', t.logs.length === 0, t.logs.slice(0, 3).join(' | '));
