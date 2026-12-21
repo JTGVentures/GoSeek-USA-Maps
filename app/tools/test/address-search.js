@@ -37,33 +37,40 @@ const NUMBERS = [
   ['State Street', 1, '100', 0.05, 0.0005], // the same number about 55 m off the street, like a house on a side street close by
 ];
 
-// A search engine that reads the made-up plan instead of map tiles. Everything else is the app's own code.
+// A search engine that reads the made-up plan instead of map tiles. Everything else is the app's own code,
+// the street index included (kept in memory here).
+function plan() {
+  const byTile = new Map(); const points = new Map(); const s = TILE * 2;
+  STREETS.forEach(([name, a, b], i) => {
+    const steps = 80; const line = [];
+    for (let k = 0; k <= steps; k++) {
+      const lat = a[0] + ((b[0] - a[0]) * k) / steps; const lon = a[1] + ((b[1] - a[1]) * k) / steps; const wx = wxOf(lon); const wy = wyOf(lat);
+      line.push(wx, wy);
+      const key = Math.floor(wx / s) * 65536 + Math.floor(wy / s);
+      let rows = byTile.get(key); if (!rows) byTile.set(key, rows = new Map());
+      if (!rows.has(name + '#' + i)) rows.set(name + '#' + i, { name, lon: +lon.toFixed(5), lat: +lat.toFixed(5), line });
+    }
+  });
+  for (const [name, which, n, t, off] of NUMBERS) {
+    const [, a, b] = STREETS.filter((st) => st[0] === name)[which];
+    const lat = a[0] + (b[0] - a[0]) * t + (off || 0.00008); const lon = a[1] + (b[1] - a[1]) * t; const wx = wxOf(lon); const wy = wyOf(lat); // about 9 m off the line, like a doorway
+    const key = Math.floor(wx / TILE) * 65536 + Math.floor(wy / TILE);
+    let rows = points.get(key); if (!rows) points.set(key, rows = []);
+    rows.push([n, wx, wy]);
+  }
+  return { byTile, points };
+}
 class Planned extends AddressSearch {
   constructor(opts, { covered = true } = {}) {
-    super({ ...opts, files: [{ header: { maxZoom: 15, minLon: -74.0, minLat: 42.5, maxLon: -73.5, maxLat: 42.9 }, tile: () => null, close() {} }] }); // a made-up map of the Albany area
-    this.isCovered = covered; this.byTile = new Map(); this.lines = new Map(); this.points = new Map();
-    const s = TILE * 2;
-    STREETS.forEach(([name, a, b], i) => {
-      const steps = 80; const line = [];
-      for (let k = 0; k <= steps; k++) {
-        const lat = a[0] + ((b[0] - a[0]) * k) / steps; const lon = a[1] + ((b[1] - a[1]) * k) / steps; const wx = wxOf(lon); const wy = wyOf(lat);
-        line.push(wx, wy);
-        const key = Math.floor(wx / s) * 65536 + Math.floor(wy / s);
-        let rows = this.byTile.get(key); if (!rows) this.byTile.set(key, rows = new Map());
-        if (!rows.has(name + '#' + i)) rows.set(name + '#' + i, { name, tokens: tokensOf(name), lon: +lon.toFixed(5), lat: +lat.toFixed(5), line });
-      }
-    });
-    for (const [name, which, n, t, off] of NUMBERS) {
-      const [, a, b] = STREETS.filter((st) => st[0] === name)[which];
-      const lat = a[0] + (b[0] - a[0]) * t + (off || 0.00008); const lon = a[1] + (b[1] - a[1]) * t; const wx = wxOf(lon); const wy = wyOf(lat); // about 9 m off the line, like a doorway
-      const key = Math.floor(wx / TILE) * 65536 + Math.floor(wy / TILE);
-      let rows = this.points.get(key); if (!rows) this.points.set(key, rows = []);
-      rows.push([n, wx, wy]);
-    }
+    const made = plan(); const tiles = [...made.byTile.keys()].map((k) => [Math.floor(k / 65536), k % 65536]);
+    // a made-up map of the Albany area, which can list its tiles the way a real map file does
+    const file = { sig: 'plan', header: { maxZoom: 15, minLon: -74.0, minLat: 42.5, maxLon: -73.5, maxLat: 42.9 }, tile: () => null, close() {}, count: () => tiles.length, * walk(z, from = 0) { for (const [i, t] of tiles.entries()) if (i + 1 >= from) yield [t[0], t[1], i + 1, 1]; } };
+    super({ ...opts, files: [file] });
+    this.isCovered = covered; this.byTile = made.byTile; this.points = made.points;
   }
   // the made-up map covers the Albany area only
   raw(z, x, y) { const n = 2 ** z; const lon = ((x + 0.5) / n) * 360 - 180; const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + 0.5)) / n))) * 180) / Math.PI; return this.isCovered && lat > 42.5 && lat < 42.9 && lon > -74.0 && lon < -73.5 ? Buffer.alloc(1) : null; }
-  streets(x, y) { const rows = this.byTile.get(x * 65536 + y); const list = rows ? [...rows.values()].map(({ name, tokens, lon, lat }) => ({ name, tokens, lon, lat })) : []; this.streetCache.set(x * 65536 + y, list); return list; }
+  tileRows(x, y) { const rows = this.byTile.get(x * 65536 + y); return rows ? [...rows.values()].map(({ name, lon, lat }) => [name, lon, lat]) : []; }
   streetLines(x, y, name) { const rows = this.byTile.get(x * 65536 + y); return rows ? [...rows.values()].filter((r) => r.name === name).map((r) => r.line) : []; }
   numbers(x, y) { return this.points.get(x * 65536 + y) || []; }
 }
@@ -73,7 +80,9 @@ function run(assets = path.join(__dirname, '../../assets')) {
   const out = []; const check = (name, ok, extra = '') => out.push({ name: 'address search: ' + name, ok: !!ok, extra: String(extra) });
   const zipFile = path.join(assets, 'zip-areas.bin');
   const opts = { baseDb: path.join(assets, 'search-base.db'), zipAreas: fs.existsSync(zipFile) ? zipFile : null };
-  const eng = new Planned(opts); const bare = new Planned(opts, { covered: false });
+  const eng = new Planned(opts); const bare = new Planned(opts, { covered: false }); const fresh = new Planned(opts);
+  while (eng.indexStep(50)); // the street index, built in full as it is in the app after a while
+  while (bare.indexStep(50));
   const ALBANY = { lat: 42.6526, lon: -73.7562 }; const NORTH = { lat: 42.7060, lon: -73.7132 }; const TROY = { lat: 42.7284, lon: -73.6918 }; const COLORADO = { lat: 39.0, lon: -105.5 };
   const ask = (text, at, e = eng) => { let r; for (let i = 0; i < 50; i++) { r = e.query(text, { ...at, budget: 2000 }); if (!r.more) break; e.pump(200); } return r.results; };
   const line = (rows) => rows.map((r) => `${r.name} @ ${r.lat.toFixed(3)},${r.lon.toFixed(3)} ${r.zip || ''} ${r.admin}`).join(' ; ');
@@ -85,7 +94,7 @@ function run(assets = path.join(__dirname, '../../assets')) {
     r = ask('100 State Street', ALBANY); check('"100 State Street" with the map on Albany finds the one in Albany first', near(r[0], 42.650), line(r));
     r = ask('12 Elm Ct', ALBANY); check('"12 Elm Ct" is a court, not Connecticut', r[0] && r[0].name === '12 Elm Court', line(r));
     r = ask('300 hudson ave', ALBANY); check('the short form "300 hudson ave" still works', r[0] && r[0].name === '300 Hudson Avenue', line(r));
-    let p = eng.parse('100 Main Street Ridge', ALBANY); check('a street word that is also a town is tried as a street first, then as the town', !p.hint && p.alt && p.alt.hint && p.alt.hint.town === 'Ridge', JSON.stringify({ hint: p.hint, alt: p.alt && p.alt.hint && p.alt.hint.town }));
+    let p = eng.parse('100 Main Street Ridge', ALBANY); check('a street word that is also a town is tried as a street first, then as the town', !p.hint && p.alts && p.alts[0] && p.alts[0].hint && p.alts[0].hint.town === 'Ridge', JSON.stringify({ hint: p.hint, alt: p.alts && p.alts[0] && p.alts[0].hint && p.alts[0].hint.town }));
     p = eng.parse('100 State Street Troy', ALBANY); check('a town typed last with no comma is still read as the town', p.hint && p.hint.town === 'Troy' && p.number === '100', JSON.stringify(p.hint));
     // 2. the town or ZIP code typed chooses between the same number in different towns
     r = ask('600 Broadway', ALBANY); check('"600 Broadway" with the map on Albany gives the downtown one first', near(r[0], 42.652), line(r));
@@ -111,17 +120,32 @@ function run(assets = path.join(__dirname, '../../assets')) {
     check('the same number twice in one ZIP code area: the one on the street first, the one off it second', troy.length === 2 && Math.abs(troy[0].lon + 73.690) < 0.001 && Math.abs(troy[1].lon + 73.6936) < 0.001, line(r));
     // an estimate is added beside an exact match only for the place that was asked for
     r = ask('601 Broadway', ALBANY); check('"601 Broadway" with no town or ZIP code gives the exact one and no estimate', r[0] && r[0].name === '601 Broadway' && !r.some((x) => /Estimated/.test(x.admin)), line(r));
-    // a town typed whose middle is far off: the part of the map on screen is searched too, and the line says how far the match is from that town
-    r = ask('300 Hudson Avenue, Saratoga Springs', ALBANY); check('nothing around the town typed, map looking nearby: the match on screen is given, with how far it is from that town', r[0] && r[0].name === '300 Hudson Avenue' && r[0].away && r[0].away.town === 'Saratoga Springs' && r[0].away.m > 30000, line(r) + ' ' + JSON.stringify(r[0] && r[0].away));
-    r = ask('300 Hudson Avenue, Saratoga Springs', COLORADO); check('the same search with the map far away finds nothing rather than a guess', r.length === 0, line(r));
-    // the search covers the part of the map on screen, not only the few miles around its middle
+    // a town typed that the street is not in: the nearest match around that town is given, with how far it is from it
+    r = ask('300 Hudson Avenue, Saratoga Springs', ALBANY); check('a town typed that the street is not in: the nearest one around it is given, with how far', r[0] && r[0].name === '300 Hudson Avenue' && r[0].away && r[0].away.town === 'Saratoga Springs' && r[0].away.m > 30000, line(r) + ' ' + JSON.stringify(r[0] && r[0].away));
+    r = ask('300 Hudson Avenue, Saratoga Springs', COLORADO); check('the same wherever the map is looking', r[0] && r[0].name === '300 Hudson Avenue' && r[0].away && r[0].away.town === 'Saratoga Springs', line(r));
+    // the index knows every street in the downloaded maps: where the map is looking decides the order, not what is found
     const NORTH20 = { lat: 42.86, lon: -73.76 }; // about 14 miles north of the address
-    r = ask('300 Hudson Avenue', NORTH20); check('with no screen size given, only the few miles around the middle are searched', r.length === 0, line(r));
-    r = ask('300 Hudson Avenue', { ...NORTH20, span: 9000 }); check('zoomed in on a place 14 miles away, the address is not on screen and is not found', r.length === 0, line(r));
-    r = ask('300 Hudson Avenue', { ...NORTH20, span: 45000 }); check('zoomed out so the address is on screen, it is found', r[0] && r[0].name === '300 Hudson Avenue' && r[0].kind === 'address', line(r));
-    r = ask('300 Hud', { ...NORTH20, span: 45000 }); check('the same with the street only partly typed', r[0] && r[0].name === '300 Hudson Avenue', line(r));
-    r = ask('300 Hudson Avenue', { ...COLORADO, span: 2500000 }); check('zoomed out to the whole country with one small map: the whole map is searched and the address is found', r[0] && r[0].name === '300 Hudson Avenue' && r[0].kind === 'address', line(r));
-    r = ask('50 2nd Avenue', { ...COLORADO, span: 2500000 }); check('from the whole country, the same address in two towns gives both', r.filter((x) => x.name === '50 2nd Avenue' && x.kind === 'address').length === 2, line(r));
+    check('the street index is complete and says so', eng.complete === true && eng.progress() === null && eng.query('300 Hudson Avenue', ALBANY).indexing === null);
+    r = ask('300 Hudson Avenue', NORTH20); check('with the map 14 miles away and zoomed in, the address is still found', r[0] && r[0].name === '300 Hudson Avenue' && r[0].kind === 'address', line(r));
+    r = ask('300 Hud', NORTH20); check('the same with the street only partly typed', r[0] && r[0].name === '300 Hudson Avenue', line(r));
+    r = ask('300 Hudson Avenue', COLORADO); check('with the map on the other side of the country, the address is still found', r[0] && r[0].name === '300 Hudson Avenue' && r[0].kind === 'address', line(r));
+    r = ask('50 2nd Avenue', COLORADO); check('from there, the same address in two towns gives both', r.filter((x) => x.name === '50 2nd Avenue' && x.kind === 'address').length === 2, line(r));
+    r = ask('100 State Street', { lat: 42.9, lon: -73.6 }); check('nearest first: from north-east of Troy, the one in Troy comes before the one in Albany', near(r[0], 42.729) && near(r.filter((x) => x.name === '100 State Street').pop(), 42.650), line(r));
+    // a state typed keeps the search inside it
+    r = ask('300 Hudson Avenue, NY', COLORADO); check('"300 Hudson Avenue, NY" finds it in New York', r[0] && r[0].name === '300 Hudson Avenue' && r[0].zip === '12210', line(r));
+    r = ask('300 Hudson Avenue, New York', COLORADO); check('"New York" after a street means the city first, then the state', r[0] && r[0].name === '300 Hudson Avenue', line(r));
+    r = ask('300 Hudson Avenue, California', ALBANY); check('"300 Hudson Avenue, California" does not give the one in New York', r.length === 0, line(r));
+    // the kind of street typed is wrong: the street is still found
+    r = ask('300 Hudson Street', ALBANY); check('"300 Hudson Street" finds 300 Hudson Avenue when there is no Hudson Street', r[0] && r[0].name === '300 Hudson Avenue', line(r));
+    r = ask('100 State Avenue, Troy', ALBANY); check('"100 State Avenue, Troy" finds 100 State Street in Troy', near(r[0], 42.729) && r[0].name === '100 State Street', line(r));
+    // while the index is still being built: the part of the map on screen is read first, and the answer says the index is not ready
+    let q = fresh.query('300 Hudson Avenue', { ...NORTH20, span: 9000, budget: 2000 }); for (let i = 0; i < 50 && q.more; i++) { fresh.region && fresh.pump(200); q = fresh.query('300 Hudson Avenue', { ...NORTH20, span: 9000, budget: 2000 }); }
+    check('index not built yet, zoomed in 14 miles away: not found yet, and the answer says the maps are still being read', q.results.length === 0 && q.indexing && q.indexing.total > 0 && q.indexing.done < q.indexing.total, JSON.stringify(q.indexing) + ' ' + line(q.results));
+    q = fresh.query('300 Hudson Avenue', { ...NORTH20, span: 45000, budget: 2000 }); for (let i = 0; i < 50 && q.more; i++) q = fresh.query('300 Hudson Avenue', { ...NORTH20, span: 45000, budget: 2000 });
+    check('index not built yet, zoomed out so the address is on screen: found at once', q.results[0] && q.results[0].name === '300 Hudson Avenue', line(q.results));
+    let steps = 0; while (fresh.pump(20) && steps++ < 5000);
+    q = fresh.query('50 2nd Avenue', { ...COLORADO, span: 9000 });
+    check('once the index has been built in the background, everything is found from anywhere', fresh.complete && q.indexing === null && q.results.filter((x) => x.name === '50 2nd Avenue').length === 2, line(q.results));
     // 3. a town name shared with a bigger town elsewhere
     r = ask('100 State Street, Troy', ALBANY); check('"100 State Street, Troy" near Troy, New York means that Troy', near(r[0], 42.729), line(r));
     r = ask('100 State Street, Troy', COLORADO); check('from far away it means the Troy inside a downloaded map', near(r[0], 42.729), line(r));
@@ -129,7 +153,7 @@ function run(assets = path.join(__dirname, '../../assets')) {
     p = eng.parse('100 State Street, Troy, MI', ALBANY); check('a typed state still decides', p.hint && p.hint.lon > -90 && p.hint.lon < -80, JSON.stringify(p.hint));
     p = eng.parse('100 State Street, Albany', ALBANY); check('Albany near Albany, New York means that Albany', p.hint && Math.abs(p.hint.lat - 42.65) < 0.1, JSON.stringify(p.hint));
   } catch (e) { check('the test ran to the end', false, e.stack || e); }
-  eng.close(); bare.close();
+  eng.close(); bare.close(); fresh.close();
   return out;
 }
 

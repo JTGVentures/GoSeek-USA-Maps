@@ -141,6 +141,7 @@ function startAddressWorker() {
   const { Worker } = require('node:worker_threads');
   addressWorker = new Worker(path.join(__dirname, 'address-worker.js'));
   addressWorker.on('message', (m) => {
+    if (m.type === 'index') { addressIndex = m.progress || null; return; } // how far the street index has got
     if (addressBusy && addressBusy.id === m.id) { addressBusy.resolve(m.result); addressBusy = null; }
     const waiting = addressOther.get(m.id); if (waiting) { addressOther.delete(m.id); waiting(m.result); }
     if (addressNext) { addressBusy = addressNext; addressNext = null; addressWorker.postMessage({ type: 'query', id: addressBusy.id, ...addressBusy.q }); }
@@ -151,9 +152,11 @@ function startAddressWorker() {
 function syncAddressFiles(none) {
   if (!addressWorker) return;
   const detail = none ? [] : packs.list().filter((p) => p.kind === 'detail' && p.maxZoom >= 14);
-  addressWorker.postMessage({ type: 'files', paths: detail.map((p) => p.file), zipAreas: !none && fs.existsSync(ZIP_AREAS) ? ZIP_AREAS : null, baseDb: path.join(ASSETS, 'search-base.db'), cacheFile: path.join(store.dataDir, 'address-cache.db'), signature: detail.map((p) => `${p.id}:${p.bytes}`).join('|') });
+  addressWorker.postMessage({ type: 'files', paths: detail.map((p) => p.file), zipAreas: !none && fs.existsSync(ZIP_AREAS) ? ZIP_AREAS : null, baseDb: path.join(ASSETS, 'search-base.db'), cacheFile: path.join(store.dataDir, 'address-cache.db'), sigs: detail.map((p) => `${p.id}:${p.bytes}`) });
+  if (!detail.length) addressIndex = null;
 }
 const addressOther = new Map();
+let addressIndex = null; // { done, total } while the street index is being built, null when it is ready
 function addressReverse(lat, lon) {
   if (!addressWorker) startAddressWorker();
   return new Promise((resolve) => { const id = ++addressSeq; addressOther.set(id, resolve); addressWorker.postMessage({ type: 'reverse', id, lat, lon }); });
@@ -313,6 +316,7 @@ function handlers() {
     if (t.trim().length < 3) return { results: [], more: false };
     return addressQuery({ text: t, lat: Number(o.lat), lon: Number(o.lon), span: Number(o.span) });
   });
+  h('search:index', () => addressIndex);
 
   h('file:saveText', async ({ title, defaultName, text, extension }) => {
     const r = await dialog.showSaveDialog(win, { title: title || 'Save', defaultPath: defaultName, filters: [{ name: (extension || 'txt').toUpperCase(), extensions: [extension || 'txt'] }] });
@@ -440,6 +444,8 @@ app.whenReady().then(() => {
   handlers();
   nativeTheme.on('updated', () => send('theme:changed', { dark: nativeTheme.shouldUseDarkColors }));
   createWindow();
+  // the street index for address search is built in the background, so it is started without waiting for the first search
+  setTimeout(() => { try { if (!addressWorker && packs.list().some((p) => p.kind === 'detail' && p.maxZoom >= 14)) startAddressWorker(); } catch { /* search starts it later */ } }, 4000);
   // Location turns itself off when the computer is locked or goes to sleep, so it is never left on unattended.
   for (const ev of ['lock-screen', 'suspend']) powerMonitor.on(ev, () => { try { if (locationLock && locationLock.unlocked()) locationLock.lock(); } catch { /* ignore */ } });
   if (TESTING) require(path.resolve(process.env.OM_TEST_SCRIPT))({ app, getWindow: () => win, store, packs });

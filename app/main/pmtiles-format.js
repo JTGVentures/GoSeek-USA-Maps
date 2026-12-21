@@ -154,4 +154,16 @@ function zxyToId(z, x, y) {
   return acc;
 }
 
-module.exports = { HEADER_SIZE, ROOT_BUDGET, parseHeader, serializeHeader, parseDirectory, serializeDirectory, buildDirectories, zoomBase, zxyToId, decompress };
+// The x and y of the tile at a position along the curve of one zoom level (the reverse of zxyToId, less the zoom base).
+function idToXy(z, pos) {
+  let x = 0; let y = 0; let t = pos;
+  for (let s = 1; s < 2 ** z; s *= 2) {
+    const quad = t % 4; t = Math.floor(t / 4);
+    const rx = quad === 2 || quad === 3 ? 1 : 0; const ry = quad === 1 || quad === 2 ? 1 : 0;
+    if (ry === 0) { if (rx === 1) { x = s - 1 - x; y = s - 1 - y; } const k = x; x = y; y = k; }
+    x += s * rx; y += s * ry;
+  }
+  return [x, y];
+}
+
+module.exports = { HEADER_SIZE, ROOT_BUDGET, parseHeader, serializeHeader, parseDirectory, serializeDirectory, buildDirectories, zoomBase, zxyToId, idToXy, decompress };

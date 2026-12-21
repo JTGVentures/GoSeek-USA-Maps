@@ -88,13 +88,14 @@ async function run() {
   try { found = await api('search:query', text, { lat: c.lat, lon: c.lng, limit: 8 }); } catch (e) { console.warn(e); }
   if (my !== seq) return;
   const places = found.map((r) => ({ type: 'result', result: r }));
-  const show = (addresses, pending) => {
+  const show = (addresses, pending, indexing) => {
     // a typed house number means an address is wanted: those go first
     const numbered = /^\s*\d+[a-z]?\s+\S/i.test(text);
     const a = addresses.map((r) => ({ type: 'result', result: r }));
     items = (numbered ? [...out, ...a, ...places] : [...out, ...places.slice(0, a.length ? 5 : 8), ...a]).slice(0, 10);
     active = items.length ? 0 : -1;
-    render(null, pending ? 'Looking through the streets on this part of the map' : app.packs.some((p) => p.kind === 'detail') ? 'No matches' : 'No matches. Street addresses need a street-level map: Settings, Maps.');
+    const reading = indexing && indexing.total ? `No matches yet. Still reading your maps: ${Math.min(99, Math.floor((indexing.done / indexing.total) * 100))}%` : null;
+    render(null, pending ? 'Looking through the streets on this part of the map' : app.packs.some((p) => p.kind === 'detail') ? (reading || 'No matches') : 'No matches. Street addresses need a street-level map: Settings, Maps.');
   };
   show([], false);
   // street addresses come from the downloaded map; a large area is read in steps, so ask again while it is still reading
@@ -105,7 +106,7 @@ async function run() {
     let res;
     try { res = await api('search:address', text, { lat: c.lat, lon: c.lng, span }); } catch (e) { return; }
     if (my !== seq || !res || res.stale) return;
-    show(res.results || [], !!res.more && !(res.results || []).length);
+    show(res.results || [], !!res.more && !(res.results || []).length, res.indexing);
     if (!res.more) return;
     await new Promise((r) => setTimeout(r, 220));
     if (my !== seq) return;

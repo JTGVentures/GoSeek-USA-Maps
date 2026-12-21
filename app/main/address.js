@@ -8,6 +8,8 @@
 const { readLayer } = require('./mvt');
 const { DatabaseSync } = require('node:sqlite');
 const { ZipAreas } = require('./zipareas');
+const { StreetIndex } = require('./street-index');
+const fs = require('node:fs');
 
 const WORLD = 134217728; const TILE = 4096; const EARTH = 40075016.686;
 const lonOf = (wx) => (wx / WORLD) * 360 - 180;
@@ -40,30 +42,36 @@ const STREET_WORDS = new Set([...SUFFIXES, ...Object.keys(SHORT).filter((k) => S
 const STATES = { AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware', DC: 'District of Columbia', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa', KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey', NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming', PR: 'Puerto Rico' };
 
 class AddressSearch {
-  // files: tile files (most detailed first). baseDb: the bundled place index. cacheFile: where street lists are remembered.
-  constructor({ files, baseDb, cacheFile, signature, zipAreas }) {
+  // files: tile files (most detailed first), each with sig, a text that changes when the map does. baseDb: the bundled
+  // place index. cacheFile: where the street index is kept (in memory when there is none).
+  constructor({ files, baseDb, cacheFile, zipAreas }) {
     this.areas = null;
     if (zipAreas) { try { this.areas = new ZipAreas(zipAreas); } catch { this.areas = null; } }
     this.files = files.filter((f) => f.header.maxZoom >= 14);
-    this.streetCache = new Map(); // z14 tile key -> [{ name, tokens, lon, lat }], for the tiles used lately
-    this.liteCache = new Map(); // z14 tile key -> the words of its street names as one short text, for every tile read so far
     this.tileData = new Map(); // small LRU of decoded tiles
-    this.job = null;
     this.zips = []; this.zipByCode = new Map(); this.zipGrid = new Map(); this.cities = new Map(); this.states = new Map(); this.stateCodes = new Map();
     this.loadPlaces(baseDb);
-    this.cache = null;
-    if (cacheFile) {
-      try {
-        this.cache = new DatabaseSync(cacheFile);
-        this.cache.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; CREATE TABLE IF NOT EXISTS streets (key INTEGER PRIMARY KEY, data TEXT NOT NULL); CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)');
-        const have = this.cache.prepare("SELECT value FROM meta WHERE key = 'maps'").get();
-        if (!have || have.value !== signature) { this.cache.exec('DELETE FROM streets'); this.cache.prepare("INSERT INTO meta (key, value) VALUES ('maps', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(signature || ''); }
-        this.getRow = this.cache.prepare('SELECT data FROM streets WHERE key = ?');
-        this.putRow = this.cache.prepare('INSERT OR REPLACE INTO streets (key, data) VALUES (?, ?)');
-      } catch { this.cache = null; }
+    const sigs = this.files.map((f, i) => f.sig || f.file || 'map' + i);
+    // with no map open (the files are let go for a moment while one is removed or moved) the saved index is left alone
+    if (!this.files.length) cacheFile = null;
+    try { this.index = new StreetIndex(cacheFile || null, sigs); }
+    catch { // a damaged index file: start a new one
+      if (cacheFile) for (const ext of ['', '-wal', '-shm']) { try { fs.rmSync(cacheFile + ext, { force: true }); } catch { /* in use */ } }
+      try { this.index = new StreetIndex(cacheFile || null, sigs); } catch { this.index = new StreetIndex(null, sigs); }
     }
+    // the walk through every tile of every map, which fills the index in the background
+    this.walk = { fi: 0, it: null, sigs, total: 0, done: 0 };
+    for (const [i, f] of this.files.entries()) {
+      let n = Number(this.index.meta('total:' + sigs[i]));
+      if (!Number.isFinite(n) || n <= 0) { n = f.count ? f.count(14) : 0; this.index.setMeta('total:' + sigs[i], n); }
+      this.walk.total += n; this.walk.done += this.index.meta('complete:' + sigs[i]) === '1' ? n : Math.min(n, Number(this.index.meta('walked:' + sigs[i])) || 0);
+    }
+    this.complete = this.files.every((f, i) => this.index.meta('complete:' + sigs[i]) === '1');
+    this.region = null; // the tiles being read for the search in hand
   }
-  close() { try { if (this.cache) this.cache.close(); } catch { /* ignore */ } if (this.areas) this.areas.close(); }
+  close() { try { this.index.close(); } catch { /* ignore */ } if (this.areas) this.areas.close(); }
+  // How far the index has got: { done, total } in zoom 14 tiles, or null when it is complete.
+  progress() { return this.complete ? null : { done: Math.min(this.walk.done, this.walk.total), total: this.walk.total }; }
 
   loadPlaces(file) {
     let db;
@@ -106,50 +114,55 @@ class AddressSearch {
 
   raw(z, x, y) { for (const f of this.files) { try { const b = f.tile(z, x, y); if (b) return b; } catch { /* next */ } } return null; }
 
-  // Street names inside one zoom 14 tile, each with a point on the street.
-  streets(x, y) {
-    const key = x * 65536 + y;
-    let list = this.streetCache.get(key);
-    if (list) return list;
-    let rows = null;
-    if (this.cache) { const row = this.getRow.get(key); if (row) { try { rows = JSON.parse(row.data); } catch { rows = null; } } }
-    if (!rows) {
-      rows = [];
-      const buf = this.raw(14, x, y);
-      const layer = buf ? readLayer(buf, 'roads') : null;
-      if (layer) {
-        const E = layer.extent; const best = new Map();
-        for (const f of layer.features) {
-          const p = f.props; if (!p.name || !(p.kind === 'highway' || p.kind === 'major_road' || p.kind === 'minor_road' || p.kind === 'other')) continue;
-          for (const line of f.lines) {
-            let len = 0; for (let i = 0; i + 3 < line.length; i += 2) len += Math.hypot(line[i + 2] - line[i], line[i + 3] - line[i + 1]);
-            const m = Math.floor(line.length / 4) * 2; // a vertex near the middle
-            const px = Math.max(0, Math.min(E, line[m])); const py = Math.max(0, Math.min(E, line[m + 1]));
-            const cur = best.get(p.name);
-            if (!cur || len > cur.len) best.set(p.name, { len, px, py });
-          }
+  // Street names inside one zoom 14 tile, each with a point on the street: [[name, lon, lat]].
+  tileRows(x, y) {
+    const rows = [];
+    const buf = this.raw(14, x, y);
+    const layer = buf ? readLayer(buf, 'roads') : null;
+    if (layer) {
+      const E = layer.extent; const best = new Map();
+      for (const f of layer.features) {
+        const p = f.props; if (!p.name || !(p.kind === 'highway' || p.kind === 'major_road' || p.kind === 'minor_road' || p.kind === 'other')) continue;
+        for (const line of f.lines) {
+          let len = 0; for (let i = 0; i + 3 < line.length; i += 2) len += Math.hypot(line[i + 2] - line[i], line[i + 3] - line[i + 1]);
+          const m = Math.floor(line.length / 4) * 2; // a vertex near the middle
+          const px = Math.max(0, Math.min(E, line[m])); const py = Math.max(0, Math.min(E, line[m + 1]));
+          const cur = best.get(p.name);
+          if (!cur || len > cur.len) best.set(p.name, { len, px, py });
         }
-        for (const [name, b] of best) rows.push([name, +lonOf((x + b.px / E) * TILE * 2).toFixed(5), +latOf((y + b.py / E) * TILE * 2).toFixed(5)]);
       }
-      if (this.cache && buf) { try { this.putRow.run(key, JSON.stringify(rows)); } catch { /* cache is optional */ } }
-      this.fresh = true;
+      for (const [name, b] of best) rows.push([name, +lonOf((x + b.px / E) * TILE * 2).toFixed(5), +latOf((y + b.py / E) * TILE * 2).toFixed(5)]);
     }
-    list = rows.map(([name, lon, lat]) => ({ name, tokens: tokensOf(name), lon, lat }));
-    this.streetCache.set(key, list);
-    if (this.streetCache.size > 6000) this.streetCache.delete(this.streetCache.keys().next().value);
-    return list;
+    return rows;
   }
-
-  // The words of one tile's street names as one short text (" hudson ave\n lower hudson ave"). A wide search looks through
-  // thousands of tiles; this is small enough to keep for all of them, and tells at once whether a tile can hold the street typed.
-  lite(x, y) {
-    const key = x * 65536 + y; let b = this.liteCache.get(key);
-    if (b === undefined) {
-      b = this.streets(x, y).map((st) => ' ' + st.tokens.join(' ')).join('\n');
-      this.liteCache.set(key, b);
-      if (this.liteCache.size > MAX_TILES + 8000) this.liteCache.delete(this.liteCache.keys().next().value);
+  // Read one zoom 14 tile into the index, unless it is there already. Returns true when it was read now.
+  indexTile(x, y) {
+    const key = x * 65536 + y;
+    if (this.index.isDone(key)) return false;
+    this.index.addTile(key, x, y, this.tileRows(x, y), tokensOf);
+    return true;
+  }
+  // Fill the index in the background: read tiles for ms milliseconds, going through every tile of every map in turn.
+  // It picks up where it stopped, also after the app was closed. Returns true while there is more to read.
+  indexStep(ms = 30) {
+    if (this.complete) return false;
+    const started = Date.now(); const w = this.walk; this.index.begin();
+    while (Date.now() - started < ms) {
+      const f = this.files[w.fi]; if (!f) { this.complete = true; break; }
+      const sig = w.sigs[w.fi];
+      if (!w.it) {
+        if (this.index.meta('complete:' + sig) === '1' || !f.walk) { w.fi++; continue; }
+        w.it = f.walk(14, Number(this.index.meta('next:' + sig)) || 0); w.next = null; w.walked = Number(this.index.meta('walked:' + sig)) || 0;
+      }
+      const t = w.it.next();
+      if (t.done) { this.index.setMeta('complete:' + sig, '1'); w.it = null; w.fi++; continue; }
+      const [x, y, id, n] = t.value;
+      if (x >= 0) this.indexTile(x, y);
+      w.next = id + 1; w.walked += n; w.done += n;
     }
-    return b;
+    if (w.it && w.next != null) { this.index.setMeta('next:' + w.sigs[w.fi], w.next); this.index.setMeta('walked:' + w.sigs[w.fi], w.walked); }
+    this.index.commit();
+    return !this.complete;
   }
 
   remember(key, make) {
@@ -211,7 +224,7 @@ class AddressSearch {
       else if (!['new york', 'new york city'].includes(w.join(' '))) for (const n of [3, 2, 1]) { const s = this.states.get(w.slice(-n).join(' ')); if (s && w.length >= n) { state = s; w = w.slice(0, -n); break; } }
       if (w.length) {
         // "New York" next to a street means the city far more often than the state
-        if (['new york', 'new york city', 'nyc'].includes(w.join(' ')) && (!state || state.code === 'NY')) return { lat: 40.7128, lon: -74.006, radius: 26000, label: 'New York', state: null, code: 'NY' };
+        if (['new york', 'new york city', 'nyc'].includes(w.join(' ')) && (!state || state.code === 'NY')) return { lat: 40.7128, lon: -74.006, radius: 26000, label: 'New York', state: null, code: 'NY', nyc: true };
         const list = this.cities.get(w.join(' '));
         if (list) { const c = this.pickTown(list, state, at); if (c) return { lat: c.lat, lon: c.lon, radius: c.rank >= 75 ? 22000 : 12000, label: c.name, town: c.name }; }
         // an unknown town with a known state still narrows the search to that state
@@ -219,6 +232,8 @@ class AddressSearch {
       }
       return state ? { state, radius: 26000, label: state.name } : null;
     };
+    // "new york" after a street is read as the city first, and as the state when nothing is found in the city
+    const ny = this.states.get('new york'); const nyState = ny ? { state: ny, radius: 26000, label: ny.name } : null;
     const split = (tokens, hint) => {
       let number = null; let streetTokens = tokens;
       if (streetTokens.length > 1 && /^\d+[a-z]?$/.test(streetTokens[0]) && !(streetTokens.length === 2 && SUFFIXES.has(streetTokens[1]))) { number = streetTokens[0]; streetTokens = streetTokens.slice(1); }
@@ -229,7 +244,9 @@ class AddressSearch {
       const first = split(tokensOf(parts[0] || ''), hint);
       // A big city's name is on the mail of places well outside it ("Atlanta" on an address 20 miles north). When nothing is found
       // around the town or ZIP code typed and the map is looking at the same area, the part of the map on screen is searched too.
-      if (hint && Number.isFinite(hint.lat) && at && Number.isFinite(at.lat) && Number.isFinite(at.lon) && between(hint, at) < 60000) first.alt = { ...split(tokensOf(parts[0] || ''), null), wanted: hint };
+      first.alts = [];
+      if (hint && hint.nyc && nyState) first.alts.push(split(tokensOf(parts[0] || ''), nyState));
+      if (hint && Number.isFinite(hint.lat) && at && Number.isFinite(at.lat) && Number.isFinite(at.lon) && between(hint, at) < 60000) first.alts.push({ ...split(tokensOf(parts[0] || ''), null), wanted: hint });
       return first;
     }
     const plain = split(tokensOf(parts[0] || ''), null);
@@ -242,7 +259,8 @@ class AddressSearch {
       // "300 Hudson Avenue", "12 Elm Ct", "100 5th St NE": a last word that is a kind of street or a direction is far more
       // often that than the small town or the state of the same name, so the street is tried first and the place second
       const last = rawFirst[rawFirst.length - 1];
-      return n === 1 && STREET_WORDS.has(last) ? { ...plain, alt: guess } : { ...guess, alt: plain };
+      const more = h.nyc && nyState ? [split(tokensOf(rawFirst.slice(0, -n).join(' ')), nyState)] : [];
+      return n === 1 && STREET_WORDS.has(last) ? { ...plain, alts: [guess, ...more] } : { ...guess, alts: [...more, plain] };
     }
     return plain;
   }
@@ -262,73 +280,146 @@ class AddressSearch {
   }
 
   // ---- search ----
-  // Returns { results, more } where more means the area is still being read and asking again will find more.
+  // Returns { results, more, indexing }. more: the area around the search is still being read, and asking again will find
+  // more. indexing: how far the street index has got ({ done, total }) while it is not complete.
   query(text, opts = {}) {
     if (!this.files.length) return { results: [], more: false, noMap: true };
     const p = this.parse(text, { lat: opts.lat, lon: opts.lon });
-    const first = this.run(p, opts);
-    // nothing found the first way the text can be read: try the other way
-    if (first.results.length || first.more || !p.alt) return first;
-    return this.run(p.alt, opts);
+    const ways = [p, ...(p.alts || [])]; // the ways the text can be read, likeliest first
+    let last = null;
+    for (const w of ways) { last = this.run(w, opts); if (last.results.length || last.more) return last; }
+    // nothing found any way: the kind of street typed may be the wrong one ("ave" for "st"), so look again without it
+    for (const w of ways) {
+      const t = w.streetTokens;
+      if (t.length < 2 || !SUFFIXES.has(t[t.length - 1])) continue;
+      const r = this.run({ ...w, streetTokens: t.slice(0, -1) }, opts);
+      if (r.results.length) return r;
+    }
+    return last;
+  }
+
+  // The street names that hold every typed word, best match first: [{ id, name, tokens, sc }]. Gives null when the text is
+  // too short to pick names by (thousands of names start with "ma"); the search then goes by what is near instead.
+  matchNames(q) {
+    const CAP = 2500; let driver = null; let best = Infinity;
+    q.forEach((t, i) => {
+      if (q.length > 1 && (SUFFIXES.has(t) || (t.length < 2 && !/\d/.test(t)))) return; // "st", "ave", "n" are in too many names to pick by
+      const prefix = i === q.length - 1 || t.length >= 3 || /^\d+$/.test(t);
+      const n = this.index.count(t, prefix, CAP + 1);
+      if (n < best) { best = n; driver = { t, prefix }; }
+    });
+    if (!driver) { const t = q[q.length - 1]; driver = { t, prefix: true }; best = this.index.count(t, true, CAP + 1); }
+    if (best === 0) return [];
+    if (best > CAP) return null;
+    const out = [];
+    for (const [id, name] of this.index.namesOf(this.index.idsFor(driver.t, driver.prefix, CAP + 1))) {
+      const tokens = tokensOf(name); const sc = AddressSearch.match(q, tokens);
+      if (sc >= 0) out.push({ id, name, tokens, sc });
+    }
+    return out.sort((a, b) => b.sc - a.sc);
+  }
+  // The matching streets near a spot, for text too short to pick names by: looks wider in steps, up to maxHalf tiles out.
+  nearby(q, cx, cy, box, maxHalf) {
+    let rows = [];
+    for (const step of [3, 6, 12, 24, 48]) {
+      const half = Math.min(step, maxHalf);
+      const got = this.index.around(cx, cy, half, box); const ok = new Map();
+      for (const [id, name] of this.index.namesOf([...new Set(got.map((r) => r.id))])) { const tokens = tokensOf(name); const sc = AddressSearch.match(q, tokens); if (sc >= 0) ok.set(id, { id, name, tokens, sc }); }
+      rows = got.filter((r) => ok.has(r.id)).map((r) => ({ ...ok.get(r.id), x: r.x, y: r.y, lon: r.lon / 1e5, lat: r.lat / 1e5 }));
+      if (rows.length >= 150 || got.length > 60000 || half >= maxHalf) break;
+    }
+    return rows;
+  }
+  // The tiles one street runs through around a spot, as one connected stretch, so a house number further along is found.
+  stretchOf(g) {
+    const all = this.index.stretch(g.id, g.near.x, g.near.y, 45).map((r) => ({ x: r.x, y: r.y, st: { name: g.name, tokens: g.near.st.tokens, lon: r.lon / 1e5, lat: r.lat / 1e5 } }));
+    const left = all.filter((t) => !(t.x === g.near.x && t.y === g.near.y)); const out = [g.near];
+    for (let i = 0; i < out.length; i++) for (let j = left.length - 1; j >= 0; j--) if (Math.abs(left[j].x - out[i].x) <= 2 && Math.abs(left[j].y - out[i].y) <= 2) out.push(left.splice(j, 1)[0]);
+    return out;
+  }
+  // Read the tiles around a spot into the index, nearest first, for budget milliseconds. Returns true while some are left.
+  readAround(cwx, cwy, radius, everywhere, budget) {
+    const tiles = this.tilesAround(cwx, cwy, radius, everywhere); const job = this.lastTiles;
+    if (job.next == null) job.next = 0;
+    const started = Date.now(); this.index.begin();
+    while (job.next < tiles.length && Date.now() - started < budget) { const t = tiles[job.next++]; this.indexTile(t[1], t[2]); }
+    this.index.commit();
+    this.region = job.next < tiles.length ? job : null;
+    return job.next < tiles.length;
   }
 
   run(p, { lat, lon, span, budget = 260 } = {}) {
     if (!p.streetTokens.length || !p.streetTokens.some((t) => /[a-z]/.test(t) || /\d/.test(t))) return { results: [], more: false };
     if (p.streetTokens.join('').length < 2) return { results: [], more: false };
-    let center = { lat, lon }; let radius = 14000; let stateBox = null; let stateCode = p.hint && (p.hint.code || (p.hint.state && p.hint.state.code)) || null;
+    const s = TILE * 2;
+    // Where the search is centered and how far it may go. No town, ZIP code or state typed: every downloaded map, nearest the
+    // middle of the screen first. A town or ZIP code: around it. A state: inside it.
+    let center = { lat, lon }; let stateBox = null; let box = null; let reachM = Infinity; let readM = NEAR;
+    const stateCode = p.hint && (p.hint.code || (p.hint.state && p.hint.state.code)) || null;
     if (p.hint) {
-      if (p.hint.state && p.hint.state.bbox) { const b = p.hint.state.bbox; stateBox = b; const inside = b && Number.isFinite(lat) && lon >= b[0] && lon <= b[2] && lat >= b[1] && lat <= b[3]; if (!inside) { const top = this.topCity(p.hint.state.name); center = top || { lat: p.hint.state.lat, lon: p.hint.state.lon }; } radius = p.hint.radius; }
-      else { center = { lat: p.hint.lat, lon: p.hint.lon }; radius = p.hint.radius; }
+      if (p.hint.state && p.hint.state.bbox) {
+        const b = p.hint.state.bbox; stateBox = b; const inside = b && Number.isFinite(lat) && lon >= b[0] && lon <= b[2] && lat >= b[1] && lat <= b[3];
+        if (!inside) { const top = this.topCity(p.hint.state.name); center = top || { lat: p.hint.state.lat, lon: p.hint.state.lon }; }
+        box = { x0: Math.floor(wxOf(b[0]) / s), x1: Math.floor(wxOf(b[2]) / s), y0: Math.floor(wyOf(b[3]) / s), y1: Math.floor(wyOf(b[1]) / s) };
+        readM = p.hint.radius;
+      } else { center = { lat: p.hint.lat, lon: p.hint.lon }; reachM = p.hint.zip ? 40000 : 60000; readM = p.hint.radius; }
     }
     if (!Number.isFinite(center.lat) || !Number.isFinite(center.lon)) return { results: [], more: false };
-    // No town, ZIP code or state typed: the search covers the part of the map on screen (span is how far the corners of the
-    // screen are from its middle), not only the few miles around the middle. Zoomed far out, with maps for a small area only,
-    // it covers all of them, so an address is found wherever the map happens to be looking.
-    let everywhere = false;
-    if (!p.hint && Number.isFinite(span) && span > NEAR) { if (span > WIDE && this.coverTiles() <= SMALL_COVER) everywhere = true; else radius = Math.min(span, WIDE); }
-    const cwx = wxOf(center.lon); const cwy = wyOf(center.lat); const s = TILE * 2;
-    const tiles = this.tilesAround(cwx, cwy, radius, everywhere);
-    const started = Date.now(); let more = false; const hits = []; const needles = p.streetTokens.map((t) => ' ' + t);
-    for (const [, x, y] of tiles) {
-      const key = x * 65536 + y;
-      if (!this.liteCache.has(key) && Date.now() - started > budget) { more = true; continue; }
-      const words = this.lite(x, y);
-      if (!words || !needles.every((n) => words.includes(n))) continue; // no street here has every typed word
-      for (const st of this.streets(x, y)) {
-        const sc = AddressSearch.match(p.streetTokens, st.tokens);
-        if (sc < 0) continue;
-        if (stateBox && (st.lon < stateBox[0] || st.lon > stateBox[2] || st.lat < stateBox[1] || st.lat > stateBox[3])) continue;
-        hits.push({ sc, st, x, y });
-      }
+    const cwx = wxOf(center.lon); const cwy = wyOf(center.lat); const cx = Math.floor(cwx / s); const cy = Math.floor(cwy / s); const m = mpu(cwy);
+    // Until the whole index is ready, the part of the map that matters now is read first: around the town typed, or the
+    // part of the map on screen (span is how far the corners of the screen are from its middle).
+    let more = false;
+    if (!this.complete) {
+      let everywhere = false; let radius = readM;
+      if (!p.hint && Number.isFinite(span) && span > NEAR) { if (span > WIDE && this.coverTiles() <= SMALL_COVER) everywhere = true; else radius = Math.min(span, WIDE); }
+      more = this.readAround(cwx, cwy, radius, everywhere, budget);
     }
-    // keep reading the rest of the area in the background so the next keystroke finds it ready
-    this.job = more ? tiles.filter(([, x, y]) => !this.liteCache.has(x * 65536 + y)).map(([, x, y]) => [x, y]) : null;
+    // the streets that match, nearest first
+    const reach = Number.isFinite(reachM) ? Math.ceil(reachM / (s * m)) + 1 : 20000;
+    const named = this.matchNames(p.streetTokens); let rows = [];
+    if (named === null) rows = this.nearby(p.streetTokens, cx, cy, box, Math.min(reach, 48));
+    else if (named.length) {
+      // the best matches are looked for as far as it takes; weaker ones fill in only when those are few
+      const byId = new Map(named.map((n) => [n.id, n])); const top = named[0].sc;
+      const first = named.filter((n) => n.sc >= top - 3).map((n) => n.id); const rest = named.filter((n) => n.sc < top - 3).map((n) => n.id);
+      let got = this.index.near(first, cx, cy, box, 150, reach);
+      if (got.length < 150 && rest.length) got = got.concat(this.index.near(rest, cx, cy, box, 150 - got.length, reach));
+      rows = got.map((r) => ({ ...byId.get(r.id), x: r.x, y: r.y, lon: r.lon / 1e5, lat: r.lat / 1e5 }));
+    }
+    let hits = [];
+    for (const r of rows) {
+      const d = Math.hypot(wxOf(r.lon) - cwx, wyOf(r.lat) - cwy) * m;
+      if (d > reachM) continue;
+      if (stateBox && (r.lon < stateBox[0] || r.lon > stateBox[2] || r.lat < stateBox[1] || r.lat > stateBox[3])) continue;
+      hits.push({ sc: r.sc, id: r.id, d, st: { name: r.name, tokens: r.tokens, lon: r.lon, lat: r.lat }, x: r.x, y: r.y });
+    }
+    hits.sort((a, b) => a.d - b.d); if (hits.length > 600) hits = hits.slice(0, 600);
 
     // group by street name, then by stretches of neighbouring tiles (the same name can exist in two towns)
     const byName = new Map();
-    for (const h of hits) { let l = byName.get(h.st.name); if (!l) byName.set(h.st.name, l = []); l.push(h); }
+    for (const h of hits) { let l = byName.get(h.id); if (!l) byName.set(h.id, l = []); l.push(h); }
     const groups = [];
-    for (const [name, list] of byName) {
+    for (const [id, list] of byName) {
       const left = list.slice();
       while (left.length) {
-        const cluster = [left.pop()];
+        const cluster = [left.shift()]; // the nearest one left
         for (let i = 0; i < cluster.length; i++) for (let j = left.length - 1; j >= 0; j--) if (Math.abs(left[j].x - cluster[i].x) <= 2 && Math.abs(left[j].y - cluster[i].y) <= 2) cluster.push(left.splice(j, 1)[0]);
-        let near = cluster[0]; let nd = Infinity;
-        for (const c of cluster) { const d = Math.hypot(wxOf(c.st.lon) - cwx, wyOf(c.st.lat) - cwy); if (d < nd) { nd = d; near = c; } }
-        groups.push({ name, sc: cluster[0].sc, near, meters: nd * mpu(cwy), tiles: cluster });
+        let near = cluster[0]; for (const c of cluster) if (c.d < near.d) near = c;
+        groups.push({ id, name: near.st.name, sc: near.sc, near, meters: near.d, tiles: cluster });
       }
     }
     groups.sort((a, b) => (b.sc - a.sc) || (a.meters - b.meters));
+    for (const g of groups.slice(0, 40)) g.tiles = this.stretchOf(g);
     const asked = p.hint || p.wanted || null; // the town or ZIP code that was typed, also when the search had to look beyond it
     const zipWanted = asked && asked.zip ? asked.zip : null; const townWanted = asked && asked.town ? asked : null;
     const results = []; const byPoint = new Map();
-    // With a house number typed, a wide search can meet the same street name in many towns. The first seven are listed as before;
+    // With a house number typed, the same street name can turn up in many towns. The first seven are listed as before;
     // beyond those, up to forty are looked through for the number itself, so the address is found even when its street is not
-    // among the nearest of that name. Looking stops after six addresses or a fifth of a second.
+    // among the nearest of that name. Looking stops after six addresses or a quarter of a second.
     const lookStart = Date.now(); let addresses = 0;
     for (const [gi, g] of groups.slice(0, p.number ? 40 : 7).entries()) {
       let found = [];
-      if (p.number && (gi < 7 ? results.length < 5 : addresses < 6 && Date.now() - lookStart < 200)) found = this.locate(g, p.number, cwx, cwy, zipWanted, townWanted ? townWanted.town : null);
+      if (p.number && (gi < 7 ? results.length < 5 : addresses < 6 && Date.now() - lookStart < 250)) found = this.locate(g, p.number, cwx, cwy, zipWanted, townWanted ? townWanted.town : null);
       if (gi >= 7) found = found.filter((r) => r.kind === 'address' && !r.between);
       else if (!found.length) found = [{ kind: 'street', name: g.name, lat: g.near.st.lat, lon: g.near.st.lon, number: null }];
       addresses += found.filter((r) => r.kind === 'address').length;
@@ -337,7 +428,7 @@ class AddressSearch {
         if (stateCode && z && z.place && !z.place.endsWith(', ' + stateCode)) continue; // the typed state rules out look-alike streets next door
         const where = z ? (z.exact ? `${z.place} ${z.zip}`.trim() : `${z.place}, near ZIP ${z.zip}`) : '';
         if (z) { r.zip = z.zip; r.zipExact = z.exact; }
-        r.distance_m = Math.hypot(wxOf(r.lon) - cwx, wyOf(r.lat) - cwy) * mpu(cwy);
+        r.distance_m = Math.hypot(wxOf(r.lon) - cwx, wyOf(r.lat) - cwy) * m;
         // a ZIP code was typed and this match lies outside its area: say so, so a look-alike in the next town is not taken for the one asked for
         const outside = r.kind === 'address' && zipWanted && z && z.exact && z.zip !== zipWanted ? `Outside the ${zipWanted} area.` : '';
         // a town was typed and this match carries another town's name and is not right in the middle of it: the list says how far
@@ -358,7 +449,9 @@ class AddressSearch {
     }
     // exact addresses first, then nearest
     results.sort((a, b) => ((b.kind === 'address') - (a.kind === 'address')));
-    return { results: results.slice(0, 6), more };
+    // a ZIP code was typed and the number was found only outside it: the street inside that ZIP code goes first
+    if (zipWanted && !results.some((r) => r.kind === 'address' && r.zip === zipWanted)) results.sort((a, b) => (b.zip === zipWanted) - (a.zip === zipWanted));
+    return { results: results.slice(0, 6), more, indexing: this.progress() };
   }
 
   // The z14 tiles to look through, nearest first: those within radius meters of the middle, or every tile of the downloaded
@@ -473,7 +566,6 @@ class AddressSearch {
     let street = null; let sd = Infinity;
     for (let x = tx - 1; x <= tx + 1; x++) for (let y = ty - 1; y <= ty + 1; y++) {
       if (Math.abs((x + 0.5) * s - wx) > s * 0.5 + 400 / m || Math.abs((y + 0.5) * s - wy) > s * 0.5 + 400 / m) continue;
-      this.streets(x, y); // fills the cache used by search
       this.streetLines(x, y, ''); // reads the tile's streets into the short-term store
       const all = this.tileData.get('r' + x + '/' + y) || new Map();
       for (const [name, lines] of all) for (const l of lines) for (let i = 0; i + 3 < l.length; i += 2) {
@@ -494,11 +586,19 @@ class AddressSearch {
   }
 
   // Read a little more of the area still waiting. Returns true while there is more to do.
+  // Background work for ms milliseconds: first the tiles a search is waiting for, then the rest of the index.
+  // Returns true while there is more to do.
   pump(ms = 40) {
-    if (!this.job || !this.job.length) { this.job = null; return false; }
-    const started = Date.now();
-    while (this.job.length && Date.now() - started < ms) { const [x, y] = this.job.shift(); this.lite(x, y); }
-    return this.job.length > 0;
+    const job = this.region;
+    if (job && job.next < job.tiles.length) {
+      const started = Date.now(); this.index.begin();
+      while (job.next < job.tiles.length && Date.now() - started < ms) { const t = job.tiles[job.next++]; this.indexTile(t[1], t[2]); }
+      this.index.commit();
+      if (job.next >= job.tiles.length) this.region = null;
+      return true;
+    }
+    this.region = null;
+    return this.indexStep(ms);
   }
 }
 

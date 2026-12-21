@@ -42,6 +42,26 @@ class TileFile {
     const raw = this.raw(z, x, y);
     return raw ? F.decompress(raw, this.header.tileCompression) : null;
   }
+  // Every tile of one zoom level that this file holds, in the order of the file, starting at the tile id from.
+  // Gives [x, y, id, 1] for a tile, and [-1, -1, last id, how many] for a run of identical tiles (open water or empty land).
+  * walk(z, from = 0) { yield* this.walkDir(this.root, z, Math.max(F.zoomBase(z), from), F.zoomBase(z + 1), 0); }
+  * walkDir(d, z, lo, hi, depth) {
+    const base = F.zoomBase(z);
+    for (let i = 0; i < d.n; i++) {
+      const id = d.ids[i]; if (id >= hi) return;
+      if (d.runs[i] === 0) { // a pointer to a deeper directory, which holds the ids from this one up to the next
+        if (i + 1 < d.n && d.ids[i + 1] <= lo) continue;
+        if (depth < 3) yield* this.walkDir(this.dir(this.header.leafOffset + d.offsets[i], d.lengths[i]), z, lo, hi, depth + 1);
+        continue;
+      }
+      const end = Math.min(id + d.runs[i], hi); const start = Math.max(id, lo);
+      if (end <= start) continue;
+      if (d.runs[i] > 1) { yield [-1, -1, end - 1, end - start]; continue; }
+      const [x, y] = F.idToXy(z, id - base); yield [x, y, id, 1];
+    }
+  }
+  // How many tiles of one zoom level this file holds.
+  count(z) { let n = 0; for (const t of this.walk(z)) n += t[3]; return n; }
 }
 
 module.exports = { TileFile };

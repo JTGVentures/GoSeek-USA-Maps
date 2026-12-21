@@ -208,8 +208,13 @@ export async function openSettings(startPane = 'maps') {
     const packs = await api('packs:list');
     packsNow = packs;
     regions = await api('packs:regions');
+    // address search reads every street in the downloaded maps once, in the background: say how far it has got
+    let reading = null; try { reading = await api('search:index'); } catch { reading = null; }
+    if (active !== 'maps') return;
+    const searchLine = packs.some((p) => p.kind === 'detail') ? h('p', { id: 'index-line', style: { fontSize: '13px', color: 'var(--ink-2)', margin: '6px 2px 0' } }, reading && reading.total ? `Address search is reading your maps: ${Math.min(99, Math.floor((reading.done / reading.total) * 100))}%. It works meanwhile for the part of the map on screen, and for everywhere once this is done.` : 'Address search covers all of your maps.') : null;
+    if (reading && reading.total) setTimeout(() => { if (active === 'maps' && document.getElementById('index-line')) drawMaps(); }, 4000);
     pane.replaceChildren(...[
-      h('h3', null, 'On this computer'), restartCard(), ...packs.filter((p) => p.kind !== 'relief').map(packCard), updateRow(packs),
+      h('h3', null, 'On this computer'), restartCard(), ...packs.filter((p) => p.kind !== 'relief').map(packCard), searchLine, updateRow(packs),
       h('h3', null, 'Get detailed maps'),
       h('p', null, 'Downloading is the only time this app uses the internet, and only for maps you chose. Map data comes from OpenStreetMap and is refreshed daily at the source.'),
       ...[downloadBlock()].flat(),

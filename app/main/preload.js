@@ -11,7 +11,7 @@ const CALLS = [
   'data:info', 'data:choose', 'data:move', 'guide:open', 'guide:toDesktop',
   'packs:list', 'packs:read', 'packs:regions', 'packs:remove', 'packs:import',
   'download:state', 'download:prepare', 'download:begin', 'download:stop', 'download:dismiss',
-  'search:query', 'search:address', 'search:reverse',
+  'search:query', 'search:address', 'search:reverse', 'search:index',
   'packs:checkUpdates', 'packs:updateAll', 'app:restart', 'location:status', 'location:setup', 'location:unlock', 'location:lock', 'location:change', 'location:recover', 'location:remove', 'location:use', 'location:get', 'window:print', 'file:saveText', 'file:savePdf', 'capture:grab', 'capture:savePng', 'capture:drop', 'file:openText', 'backup:run', 'shell:openDataFolder', 'clipboard:write',
 ];
 const EVENTS = ['download:state', 'packs:changed', 'theme:changed', 'location:state', 'location:gps'];
