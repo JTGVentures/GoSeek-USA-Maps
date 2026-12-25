@@ -54,13 +54,34 @@ function defaultDataDir() {
   if (!fs.existsSync(dir) && fs.existsSync(path.join(old, 'places.db'))) return old;
   return dir;
 }
+// missingDataDir: the folder that was chosen, when it cannot be reached (a drive that is not plugged in). The app then
+// asks what to do before it opens, instead of starting on an empty folder without a word.
+let missingDataDir = null;
 function dataDir() {
   if (process.env.OFFLINE_MAPS_DATA) return process.env.OFFLINE_MAPS_DATA;
-  try {
-    const chosen = readDataDirChoice();
-    if (chosen && path.isAbsolute(chosen)) { fs.mkdirSync(chosen, { recursive: true }); return chosen; }
-  } catch { /* not set, or the drive is not there: fall back to the standard place */ }
+  let chosen = null;
+  try { chosen = readDataDirChoice(); } catch { chosen = null; } // not set
+  missingDataDir = null;
+  if (chosen && path.isAbsolute(chosen)) {
+    try { fs.mkdirSync(chosen, { recursive: true }); return chosen; } catch { missingDataDir = chosen; } // the drive is not there
+  }
   return defaultDataDir();
+}
+// Returns the folder to use, or null to close the app.
+function askAboutMissingDataDir() {
+  for (;;) {
+    const dir = dataDir();
+    if (!missingDataDir) return dir;
+    const answer = TESTING ? ({ again: 0, standard: 1, close: 2 }[process.env.OM_TEST_MISSING_DATA] ?? 2) : dialog.showMessageBoxSync({
+      type: 'warning', title: 'GoSeek Offline Maps', message: 'Your data folder could not be found',
+      detail: `${missingDataDir}\n\nYour pins, routes, photos and maps are kept in that folder. If it is on a drive that is not plugged in, plug it in and choose Try again.\n\nUse the standard folder starts with the folder in Documents instead. What you save there stays there, and the app asks again next time.`,
+      buttons: ['Try again', 'Use the standard folder', 'Close'], defaultId: 0, cancelId: 2, noLink: true,
+    });
+    if (TESTING && answer === 0) { process.env.OM_TEST_MISSING_DATA = 'close'; if (process.env.OM_TEST_MISSING_FIX) fs.rmSync(process.env.OM_TEST_MISSING_FIX, { force: true }); continue; } // the test plugs the drive back in
+    if (answer === 0) continue;
+    if (answer === 1) { missingDataDir = null; return dir; }
+    return null;
+  }
 }
 const isDataName = (dir) => ['goseek offline maps', 'offline maps'].includes(path.basename(dir).toLowerCase());
 function folderBytes(dir) {
@@ -75,6 +96,7 @@ async function moveData(target) {
   if (!isDataName(to)) to = path.join(to, DATA_NAME);
   if (to === from) return { same: true, dir: from };
   if (to.startsWith(from + path.sep)) throw new Error('Pick a folder outside the current one.');
+  const madeTo = !fs.existsSync(to);
   fs.mkdirSync(to, { recursive: true });
   const probe = path.join(to, '.write-test');
   try { fs.writeFileSync(probe, 'ok'); fs.rmSync(probe); } catch { throw new Error('This folder cannot be written to. Pick another one.'); }
@@ -84,27 +106,61 @@ async function moveData(target) {
     return { dir: to, adopted: true, restart: true };
   }
   if (packs.job && ['planning', 'downloading'].includes(packs.job.status)) throw new Error('Wait for the map download to finish or pause it first.');
+  // Is there room? Maps on the same drive are moved in place and need none; everything else is copied first.
+  const mapNames = fs.existsSync(path.join(from, 'maps')) ? fs.readdirSync(path.join(from, 'maps')) : [];
+  let sameDrive = false; try { sameDrive = fs.statSync(from).dev === fs.statSync(to).dev; } catch { sameDrive = false; }
+  let need = folderBytes(path.join(from, 'photos')); try { need += fs.statSync(path.join(from, 'places.db')).size; } catch { /* no pins file yet */ }
+  if (!sameDrive) need += folderBytes(path.join(from, 'maps'));
+  let free = null; try { const st = fs.statfsSync(to); free = Number(st.bavail) * Number(st.bsize); } catch { free = null; }
+  if (free != null && need + 50e6 > free) {
+    if (madeTo) { try { fs.rmdirSync(to); } catch { /* something is in it */ } }
+    throw new Error(`There is not enough room there: about ${formatSize(need)} is needed and ${formatSize(free)} is free. Nothing was moved.`);
+  }
   try { await packs.shutdown(); } catch { /* nothing running */ }
   syncAddressFiles(true);
   if (routeWorker) routeWorker.postMessage({ type: 'files', paths: [] });
   await new Promise((r) => setTimeout(r, 500));
   for (const id of [...packs.handles.keys()]) await packs.closeHandle(id);
-  store.db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
-  store.db.exec(`VACUUM INTO '${path.join(to, 'places.db').replace(/'/g, "''")}'`);
-  fs.cpSync(path.join(from, 'photos'), path.join(to, 'photos'), { recursive: true });
-  fs.mkdirSync(path.join(to, 'maps'), { recursive: true });
-  for (const f of fs.readdirSync(path.join(from, 'maps'))) {
-    const a = path.join(from, 'maps', f); const b = path.join(to, 'maps', f);
-    try { fs.renameSync(a, b); } catch { fs.cpSync(a, b, { recursive: true }); fs.rmSync(a, { recursive: true, force: true }); }
+  // Everything is put in the new folder first and the old folder is left whole until that has worked. The pins file goes last,
+  // so a move that stopped half way is never taken for a finished one. If any step fails, what was done is undone.
+  const made = []; const renamed = []; const hadPhotos = fs.existsSync(path.join(to, 'photos')); const hadMaps = fs.existsSync(path.join(to, 'maps'));
+  const tmpDb = path.join(to, 'places.db.moving');
+  try {
+    if (fs.existsSync(path.join(from, 'photos'))) fs.cpSync(path.join(from, 'photos'), path.join(to, 'photos'), { recursive: true });
+    fs.mkdirSync(path.join(to, 'maps'), { recursive: true });
+    for (const f of mapNames) {
+      const a = path.join(from, 'maps', f); const b = path.join(to, 'maps', f);
+      let moved = false;
+      if (sameDrive) { try { fs.renameSync(a, b); renamed.push([a, b]); moved = true; } catch { moved = false; } }
+      if (!moved) { made.push(b); fs.cpSync(a, b, { recursive: true }); }
+    }
+    store.db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+    fs.rmSync(tmpDb, { force: true });
+    store.db.exec(`VACUUM INTO '${tmpDb.replace(/'/g, "''")}'`);
+    fs.renameSync(tmpDb, path.join(to, 'places.db'));
+    try { writeDataDirChoice(to); } catch (e) { fs.rmSync(path.join(to, 'places.db'), { force: true }); throw e; }
+  } catch (e) {
+    for (const [a, b] of renamed.reverse()) { try { fs.renameSync(b, a); } catch { /* left where it is; the next try picks it up */ } }
+    for (const f of made) { try { fs.rmSync(f, { recursive: true, force: true }); } catch { /* ignore */ } }
+    try { fs.rmSync(tmpDb, { force: true }); } catch { /* ignore */ }
+    if (!hadPhotos) { try { fs.rmSync(path.join(to, 'photos'), { recursive: true, force: true }); } catch { /* ignore */ } }
+    if (!hadMaps) { try { fs.rmdirSync(path.join(to, 'maps')); } catch { /* not empty */ } }
+    try { fs.rmdirSync(to); } catch { /* something else is in there */ }
+    syncRouteFiles(); // directions and address search go on working from the old folder
+    const full = e && (e.code === 'ENOSPC' || /ENOSPC|no space/i.test(String(e.message)));
+    throw new Error(full ? 'There is not enough room there. Nothing was moved, and your data is where it was.' : `The move did not work, and your data is where it was. (${String(e && e.message ? e.message : e).split('\n')[0]})`);
   }
-  writeDataDirChoice(to);
-  // the old copies of the pins file and photos are removed only after the new ones are in place
+  // the street index goes along, so address search does not have to read the maps again
+  try { if (!fs.existsSync(path.join(from, 'address-cache.db-wal')) && fs.existsSync(path.join(from, 'address-cache.db'))) fs.cpSync(path.join(from, 'address-cache.db'), path.join(to, 'address-cache.db')); } catch { /* it is built again */ }
+  // the old copies are removed only now that the new ones are in place
   store.close();
   for (const f of ['places.db', 'places.db-wal', 'places.db-shm', 'address-cache.db', 'address-cache.db-wal', 'address-cache.db-shm']) fs.rmSync(path.join(from, f), { force: true });
   fs.rmSync(path.join(from, 'photos'), { recursive: true, force: true });
+  for (const f of made) { try { fs.rmSync(path.join(from, 'maps', path.basename(f)), { recursive: true, force: true }); } catch { /* ignore */ } }
   try { fs.rmdirSync(path.join(from, 'maps')); fs.rmdirSync(from); } catch { /* something else is in there: leave it */ }
   return { dir: to, restart: true };
 }
+const formatSize = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`);
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
@@ -421,7 +477,7 @@ function handlers() {
 
 // Keep a small log of unexpected errors next to the user's data, so problems can be diagnosed offline.
 function logError(kind, err) {
-  try { fs.appendFileSync(path.join(dataDir(), 'error-log.txt'), `${new Date().toISOString()} ${kind}: ${err && err.stack ? err.stack : err}\n`); } catch { /* nothing more to do */ }
+  try { fs.appendFileSync(path.join(store && store.dataDir ? store.dataDir : dataDir(), 'error-log.txt'), `${new Date().toISOString()} ${kind}: ${err && err.stack ? err.stack : err}\n`); } catch { /* nothing more to do */ }
 }
 process.on('uncaughtException', (e) => logError('error', e));
 process.on('unhandledRejection', (e) => logError('rejection', e));
@@ -429,7 +485,8 @@ process.on('unhandledRejection', (e) => logError('rejection', e));
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 
 app.whenReady().then(() => {
-  const dir = dataDir();
+  const dir = askAboutMissingDataDir();
+  if (!dir) { app.quit(); return; }
   fs.mkdirSync(dir, { recursive: true });
   const { Store } = require('./store');
   const { Packs } = require('./packs');
