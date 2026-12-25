@@ -211,7 +211,7 @@ class Heap {
 class Router {
   // files: objects with tile(z, x, y) -> Buffer|null and header { minZoom, maxZoom }
   constructor(files) { this.files = files; this.cache = new Map(); this.cacheMax = 1500; }
-  setFiles(files) { this.files = files; this.cache.clear(); }
+  setFiles(files) { this.files = files; this.cache.clear(); if (this.legs) this.legs.clear(); }
 
   tileGraph(z, x, y) {
     const key = z * 4294967296 + x * 65536 + y;
@@ -322,7 +322,30 @@ class Router {
     return best;
   }
 
+  // One leg of a trip. "Fastest" is checked against the other courses, so it never shows more time than one of them:
+  // where another course turns out quicker by the app's own count, that way is the fastest and is the one given. Back roads
+  // and Less traveled are compared on legs up to about 35 miles and Mainly highways up to about 150, which is as far as
+  // they have been seen to come out ahead. Each leg worked out is kept for a while, so comparing costs nothing twice.
   leg(a, b, mode, style) {
+    if (mode !== 'drive' || style !== 'fast') return this.legKept(a, b, mode, style);
+    let best = this.legKept(a, b, mode, style);
+    if (best.failed) return best;
+    const d = Math.hypot(a.wx - b.wx, a.wy - b.wy) * metersPerUnit((a.wy + b.wy) / 2);
+    for (const other of d < 60000 ? ['highway', 'back', 'quiet'] : d < 250000 ? ['highway'] : []) {
+      let o; try { o = this.legKept(a, b, mode, other); } catch { o = null; }
+      if (o && !o.failed && o.seconds < best.seconds - 0.5) best = o;
+    }
+    return best;
+  }
+  legKept(a, b, mode, style) {
+    if (!this.legs) this.legs = new Map();
+    const key = `${a.wx},${a.wy},${b.wx},${b.wy},${mode},${style}`;
+    const had = this.legs.get(key); if (had) return had;
+    const r = this.legOnce(a, b, mode, style);
+    if (!r.failed) { this.legs.set(key, r); if (this.legs.size > 60) this.legs.delete(this.legs.keys().next().value); }
+    return r;
+  }
+  legOnce(a, b, mode, style) {
     const speeds = SPEEDS[mode];
     const course = mode === 'drive' ? COURSE[style] || null : null;
     const q = this.newQuery(a, b, style === 'back' || style === 'quiet');
