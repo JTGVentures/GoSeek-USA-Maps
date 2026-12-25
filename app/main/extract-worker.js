@@ -36,5 +36,7 @@ parentPort.on('message', (m) => {
     parentPort.postMessage(r.finished ? { type: 'done', bytes: r.bytes } : { type: 'stopped', paused: true });
   } catch (e) {
     parentPort.postMessage(ac.signal.aborted ? { type: 'stopped', paused: true } : { type: 'error', message: e.message || String(e) });
+  } finally {
+    parentPort.unref(); // the work is over: nothing keeps this thread alive any longer
   }
 })();

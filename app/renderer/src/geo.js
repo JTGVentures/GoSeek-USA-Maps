@@ -53,7 +53,8 @@ export function formatBytes(b) {
 }
 
 function dms(v, pos, neg) {
-  const a = Math.abs(v); const d = Math.floor(a); const mf = (a - d) * 60; const m = Math.floor(mf); const s = (mf - m) * 60;
+  // rounded to a tenth of a second first, so 59.96 seconds becomes the next minute and never shows as 60.0
+  const t = Math.round(Math.abs(v) * 36000); const d = Math.floor(t / 36000); const m = Math.floor((t % 36000) / 600); const s = (t % 600) / 10;
   return `${d}°${String(m).padStart(2, '0')}'${s.toFixed(1).padStart(4, '0')}"${v >= 0 ? pos : neg}`;
 }
 export function formatUsng(lat, lon) {

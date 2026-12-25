@@ -61,7 +61,7 @@ export function openSaved(which) {
     for (const r of app.routes) {
       body.append(h('button', { class: 'item', onClick: () => app.hooks.openRoute(r) },
         h('span', { class: 'dot', style: { background: colorOf(r.color) } }, icon('route')),
-        h('span', { class: 't' }, h('div', { class: 'n' }, r.name), h('div', { class: 's' }, `${formatDistance(r.distance_m, units())}, ${r.stops.length} stops`))));
+        h('span', { class: 't' }, h('div', { class: 'n' }, r.name), h('div', { class: 's' }, `${formatDistance(r.distance_m, units())}, ${r.stops.filter((x) => !x.via).length} stops`))));
     }
     foot.replaceChildren(h('button', { class: 'btn sm primary', onClick: () => app.hooks.openRoute(null) }, icon('plus'), 'New route'),
       h('span', { style: { flex: 1 } }),
@@ -78,7 +78,10 @@ export function openSaved(which) {
     let collectionId = null;
     if (data.places.length) collectionId = (await api('collections:save', { name: file.name.replace(/\.gpx$/i, '') })).id;
     for (const p of data.places) await api('places:save', { name: p.name || 'Imported place', lat: p.lat, lon: p.lon, note: p.note, collection_id: collectionId });
-    for (const r of data.routes) await api('routes:save', { name: r.name, stops: r.stops, distance_m: pathLength(r.stops) });
+    for (const r of data.routes) {
+      const line = r.path && r.path.length > 1 ? r.path.map(([lon, lat]) => ({ lat, lon })) : r.stops;
+      await api('routes:save', { name: r.name, stops: r.stops, distance_m: pathLength(line), ...(r.own ? { color: r.color, mode: r.mode, style: r.style, path: r.path, duration_s: r.duration_s } : {}), ...(r.track ? { style: 'draw' } : {}) });
+    }
     await reloadData(); draw();
     toast(`Imported ${data.places.length} places and ${data.routes.length} routes`);
   }

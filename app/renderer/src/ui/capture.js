@@ -73,7 +73,7 @@ export function startCapture({ title, subtitle } = {}) {
 
   function close() {
     document.removeEventListener('keydown', key, true); window.removeEventListener('resize', layout); app.view.map.off('rotate', layout);
-    document.body.classList.remove('capturing'); quiet(false); if (light && appTheme === 'dark') app.view.setTheme(appTheme); root.remove(); open = null;
+    document.body.classList.remove('capturing'); quiet(false); app.view.setTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'); root.remove(); open = null; // the map goes back to the colors the app is in now
     const chip = document.querySelector('[data-chip="capture"]'); if (chip) chip.setAttribute('aria-pressed', 'false');
   }
   const frames = (n) => new Promise((r) => { const step = () => (n-- > 0 ? requestAnimationFrame(step) : r()); step(); });

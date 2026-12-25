@@ -50,7 +50,8 @@ export function toast(message, ms = 2600, action = null) {
 export function modal({ title, narrow = false, content, onClose, sticky = false }) {
   const root = $('#modal-root');
   const close = () => { scrim.remove(); document.removeEventListener('keydown', onKey, true); if (onClose) onClose(); };
-  const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); if (!sticky) close(); } };
+  // Esc closes the dialog on top only, one at a time
+  const onKey = (e) => { if (e.key === 'Escape') { if (root.lastElementChild !== scrim) return; e.stopPropagation(); if (!sticky) close(); } };
   const body = h('div', { class: 'dialog-body' }, content);
   const scrim = h('div', { class: 'scrim', onMousedown: (e) => { if (e.target === scrim && !sticky) close(); } },
     h('div', { class: 'dialog' + (narrow ? ' narrow' : ''), role: 'dialog', 'aria-label': title },

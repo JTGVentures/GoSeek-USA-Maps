@@ -10,6 +10,7 @@ import { toGpx } from '../gpx.js';
 import { lookup } from './search.js';
 import { docHtml, esc, today } from '../printdoc.js';
 import { startCapture, stopCapture } from './capture.js';
+import { closeMeasure } from './measure.js';
 
 const MODES = { drive: { label: 'Drive', icon: 'car', mph: 45 }, bike: { label: 'Bike', icon: 'bike', mph: 10 }, walk: { label: 'Walk', icon: 'footprints', mph: 3 } };
 // Courses: how the line between your stops is chosen.
@@ -37,6 +38,8 @@ const clock = (secondsFromNow) => new Date(Date.now() + secondsFromNow * 1000).t
 // draft: a route that was closed before it was saved, brought back as it was.
 export async function openRoutePlanner(route, seed = [], { finishPinned = false, draft = null } = {}) {
   const canRoute = await api('routes:ready');
+  // whatever is open is closed first, so its closing never takes this planner's markers and line with it
+  closeSheet();
   let r = draft ? { ...draft, stops: draft.stops.map((s) => ({ ...s })) } : route
     ? { ...route, style: route.style || 'draw', stops: route.stops.map((s) => ({ ...s })), noStart: false, noFinish: false }
     // a new route may begin with only a start, only a finish (finishPinned), both, or nothing
@@ -363,7 +366,7 @@ export async function openRoutePlanner(route, seed = [], { finishPinned = false,
     });
   }
   async function exportGpx() {
-    const ok = await api('file:saveText', { title: 'Export route as GPX', defaultName: `${(r.name || 'route').replace(/[^\w -]+/g, '').trim() || 'route'}.gpx`, extension: 'gpx', text: toGpx({ routes: [{ ...r, name: r.name || 'Route', path: byRoad() && result ? result.line : null }] }) });
+    const ok = await api('file:saveText', { title: 'Export route as GPX', defaultName: `${(r.name || 'route').replace(/[^\w -]+/g, '').trim() || 'route'}.gpx`, extension: 'gpx', text: toGpx({ routes: [{ ...r, name: r.name || 'Route', path: byRoad() && result ? result.line : null, duration_s: byRoad() && result ? result.seconds : null }] }) });
     if (ok) toast('Route exported as GPX');
   }
   // Export: a small menu with the two kinds of file
@@ -409,7 +412,7 @@ export async function openRoutePlanner(route, seed = [], { finishPinned = false,
       document.querySelector('#btn-route').classList.remove('on');
       app.view.stopEditor();
       // an unsaved route is not lost the moment its panel closes: one press brings it back exactly as it was
-      if (dirty && r.stops.length > 1) { const kept = { ...r, stops: r.stops.map((s) => ({ ...s })) }; toast('Route closed without saving', 15000, { label: 'Reopen', onClick: () => openRoutePlanner(kept.id ? kept : null, [], { draft: kept }) }); }
+      if (dirty && r.stops.length > 1) { const kept = { ...r, stops: r.stops.map((s) => ({ ...s })) }; toast('Route closed without saving', 15000, { label: 'Reopen', onClick: async () => { if (!(await closeMeasure())) return; openRoutePlanner(kept.id ? kept : null, [], { draft: kept }); } }); }
     },
   });
   if (r.stops.length > 1) { app.view.fitPoints(r.stops); if (byRoad()) plan(); }

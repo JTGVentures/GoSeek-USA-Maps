@@ -165,8 +165,9 @@ async function makeThumb(ph) {
 }
 
 function lightbox(ph) {
-  const scrim = h('div', { class: 'scrim', onClick: () => scrim.remove() }, h('img', { class: 'lightbox', src: `om://photo/${ph.file}`, alt: '' }));
-  const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); scrim.remove(); document.removeEventListener('keydown', onKey, true); } };
+  const close = () => { scrim.remove(); document.removeEventListener('keydown', onKey, true); };
+  const scrim = h('div', { class: 'scrim', onClick: close }, h('img', { class: 'lightbox', src: `om://photo/${ph.file}`, alt: '' }));
+  const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
   document.addEventListener('keydown', onKey, true);
   document.getElementById('modal-root').append(scrim);
 }

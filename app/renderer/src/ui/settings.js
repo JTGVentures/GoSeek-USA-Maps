@@ -51,11 +51,12 @@ function syncStatus() {
 // The pill at the bottom left says whether anything is using the internet right now.
 // Green "Offline": nothing is. Amber: a map download you started. Red: location is on.
 let loc = { on: false, source: null };
+let checkingUpdates = false; // Update maps is asking the map server whether newer map data is out
 document.addEventListener('goseek-location', (e) => { loc = e.detail; syncPill(); });
 function syncPill() {
   syncStatus();
   const pill = document.getElementById('offline-pill'); if (!pill) return;
-  const busy = ['planning', 'downloading'].includes(dl.status);
+  const busy = ['planning', 'downloading'].includes(dl.status) || checkingUpdates;
   const wifi = loc.on && loc.source === 'wifi'; const usb = loc.on && loc.source === 'usb';
   pill.classList.toggle('busy', busy && !loc.on); pill.classList.toggle('online', loc.on);
   let text = 'Offline'; let tip = 'The map is not using the internet. Click for details.';
@@ -94,9 +95,11 @@ export async function openSettings(startPane = 'maps') {
   // ---------------- Maps ----------------
   function packCard(p) {
     const isStarter = p.kind === 'starter';
+    // a map whose own update is downloading is not removed from under that download
+    const updating = !!(dl && dl.update && ['planning', 'ready', 'downloading'].includes(dl.status) && (!dl.id || dl.id === p.id));
     return h('div', { class: 'card' }, h('div', { class: 'top' },
       h('span', { class: 't' }, h('div', { class: 'n' }, p.name), h('div', { class: 's' }, isStarter ? `Comes with the app. The whole world at low detail, with terrain, plus ZIP code areas for the whole United States.` : `Street level, ${formatBytes(p.bytes)}${p.created ? `. Downloaded ${new Date(p.created).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}` : ''}${p.build ? `, with map data from ${new Date(Date.UTC(+p.build.slice(0, 4), +p.build.slice(4, 6) - 1, +p.build.slice(6, 8), 12)).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}` : ''}`)),
-      isStarter ? h('button', { class: 'btn sm', disabled: true, title: 'This map comes with the app. It is always on this computer and needs no download.' }, icon('check'), 'Built in') : h('button', { class: 'btn sm danger', onClick: async () => {
+      isStarter ? h('button', { class: 'btn sm', disabled: true, title: 'This map comes with the app. It is always on this computer and needs no download.' }, icon('check'), 'Built in') : h('button', { class: 'btn sm danger', disabled: updating, title: updating ? 'This map is being updated. Wait for the update to finish, or cancel it first.' : null, onClick: async () => {
         if (!(await confirmDialog({ title: `Remove the ${p.name} map?`, message: `This deletes the downloaded map file (${formatBytes(p.bytes)}) from this computer. Your places and routes are not affected. You can download it again later.`, confirmLabel: 'Remove map', danger: true }))) return;
         await api('packs:remove', p.id); toast('Map removed');
       } }, 'Remove')));
@@ -186,8 +189,9 @@ export async function openSettings(startPane = 'maps') {
     const busy = ['planning', 'ready', 'downloading'].includes(dl.status);
     const btn = h('button', { class: 'btn sm', id: 'btn-update', disabled: busy || checking, title: 'Asks the map server whether newer map data is out, then downloads it again for the maps you have. Nothing about you or your places is sent.', onClick: async () => {
       checking = true; btn.disabled = true; btn.lastChild.textContent = 'Checking';
-      let r; try { r = await api('packs:checkUpdates'); } catch (e) { checking = false; drawMaps(); return toast('Could not check for updates: ' + String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), 6000); }
-      checking = false; drawMaps();
+      checkingUpdates = true; syncPill(); // the light shows that the map server is being asked
+      let r; try { r = await api('packs:checkUpdates'); } catch (e) { checking = false; checkingUpdates = false; syncPill(); drawMaps(); return toast('Could not check for updates: ' + e.message, 6000); }
+      checking = false; checkingUpdates = false; syncPill(); drawMaps();
       if (!r.outdated.length) return toast(r.ready.length ? 'The update is already downloaded. Restart the app to switch to it.' : `Your maps are up to date. Newest map data: ${buildDay(r.latest) || 'today'}.`, 5000);
       const total = r.outdated.reduce((a, p) => a + p.bytes, 0); const tight = r.freeBytes != null && total > r.freeBytes - 2e9;
       if (tight) return modal({ title: 'Not enough free space', narrow: true, content: [h('p', null, `The update needs about ${formatBytes(total)} free while it downloads, because your current maps keep working until it is done. This drive has ${formatBytes(r.freeBytes)} free.`)] });

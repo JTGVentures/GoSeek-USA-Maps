@@ -278,8 +278,14 @@ function createWindow() {
   const settings = store.getSettings();
   nativeTheme.themeSource = settings.theme === 'auto' ? 'system' : settings.theme === 'light' ? 'light' : 'dark';
   const b = settings.windowBounds || {};
+  // The window opens where it was, unless that spot is no longer on a screen (a second monitor that was unplugged): then it opens in the middle.
+  let at = {};
+  try {
+    const { screen } = require('electron'); const w = b.width || 1360;
+    if (Number.isFinite(b.x) && Number.isFinite(b.y) && screen.getAllDisplays().some((d) => { const a = d.workArea; return b.x + w > a.x + 100 && b.x < a.x + a.width - 100 && b.y >= a.y - 10 && b.y < a.y + a.height - 60; })) at = { x: b.x, y: b.y };
+  } catch { at = {}; }
   win = new BrowserWindow({
-    width: b.width || 1360, height: b.height || 860, x: b.x, y: b.y,
+    width: b.width || 1360, height: b.height || 860, ...at,
     minWidth: 880, minHeight: 560,
     title: 'GoSeek Offline Maps',
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#1b1e23' : '#a9d3ef',
@@ -317,8 +323,10 @@ function handlers() {
   const h = (channel, fn) => ipcMain.handle(channel, async (_e, ...args) => fn(...args));
 
   h('app:info', () => ({ guideOnDesktop: ['GoSeek Map Guide.lnk', 'GoSeek Map Guide.html', 'How to use GoSeek Offline Maps.lnk', 'How to use GoSeek Offline Maps.html'].some((f) => { try { return fs.existsSync(path.join(app.getPath('desktop'), f)); } catch { return false; } }), version: app.getVersion(), dataDir: store.dataDir, defaultDataDir: defaultDataDir(), dataDirLocked: !!process.env.OFFLINE_MAPS_DATA, platform: process.platform, dark: nativeTheme.shouldUseDarkColors, blockedRequests }));
-  h('settings:all', () => store.getSettings());
-  h('settings:set', (key, value) => store.setSetting(key, value));
+  // The location lock is kept by the location code alone: the window can neither read it nor change it through these calls.
+  const LOCKED_KEYS = ['locationLock', 'locationSource'];
+  h('settings:all', () => { const s = { ...store.getSettings() }; for (const k of LOCKED_KEYS) delete s[k]; return s; });
+  h('settings:set', (key, value) => { if (LOCKED_KEYS.includes(String(key))) throw new Error('That setting is changed from Find my location.'); return store.setSetting(key, value); });
   h('theme:set', (mode) => { nativeTheme.themeSource = mode === 'auto' ? 'system' : mode === 'light' ? 'light' : 'dark'; store.setSetting('theme', mode); return nativeTheme.shouldUseDarkColors; });
 
   h('collections:list', () => store.listCollections());
@@ -381,6 +389,7 @@ function handlers() {
   h('search:index', () => { if (!addressWorker) syncAddressFiles(); return addressIndex; });
 
   h('file:saveText', async ({ title, defaultName, text, extension }) => {
+    if (TESTING && process.env.OM_TEST_SAVE_DIR) { const to = path.join(process.env.OM_TEST_SAVE_DIR, path.basename(String(defaultName || 'export.txt'))); await fs.promises.writeFile(to, text, 'utf8'); return to; }
     const r = await dialog.showSaveDialog(win, { title: title || 'Save', defaultPath: defaultName, filters: [{ name: (extension || 'txt').toUpperCase(), extensions: [extension || 'txt'] }] });
     if (r.canceled || !r.filePath) return null;
     await fs.promises.writeFile(r.filePath, text, 'utf8');
@@ -434,6 +443,7 @@ function handlers() {
   });
   h('capture:drop', (id) => { memDocs.delete(String(id) + '.png'); return true; });
   h('file:openText', async ({ title, extensions }) => {
+    if (TESTING && process.env.OM_TEST_OPEN_FILE) return { name: path.basename(process.env.OM_TEST_OPEN_FILE), text: await fs.promises.readFile(process.env.OM_TEST_OPEN_FILE, 'utf8') };
     const r = await dialog.showOpenDialog(win, { title: title || 'Open', properties: ['openFile'], filters: [{ name: 'Files', extensions: extensions || ['gpx'] }] });
     if (r.canceled) return null;
     const stat = await fs.promises.stat(r.filePaths[0]);
