@@ -178,7 +178,61 @@ module.exports = async (t) => {
     await t.sleep(1500);
     const pages = fs.readdirSync(outDir).filter((f) => f.endsWith('.pdf'));
     check('Capture saves a PDF page and closes', pages.length === 1 && fs.statSync(path.join(outDir, pages[0])).size > 20000 && !(await t.js(`!!document.querySelector('#capture')`)), pages.join() + ' ' + (pages[0] ? fs.statSync(path.join(outDir, pages[0])).size : 0));
+    // ---- fixes of 0.3.23, with the built-in map only ----
+    const call = (ch, ...a) => t.js(`window.om.call(${JSON.stringify(ch)}${a.map((x) => ', ' + JSON.stringify(x)).join('')}).then((r) => ({ ok: r }), (e) => ({ error: String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '') }))`);
+    const closeSheetNow = async () => { await t.js(`(() => { const x = document.querySelector('#sheet .sheet-head .icon-btn'); if (x && !document.querySelector('#sheet').hidden) x.click(); })(); 1`); await t.sleep(500); };
+    const marks = () => t.js(`({ lettered: document.querySelectorAll('.vertex.lettered').length, sheet: !document.querySelector('#sheet').hidden, hud: !document.querySelector('#hud').hidden, routeOn: document.querySelector('#btn-route').classList.contains('on') })`);
+    // the location lock stays out of the general settings calls
+    const allNow = (await call('settings:all')).ok || {}; const refused = await call('settings:set', 'locationLock', null);
+    check('the general settings calls neither show nor change the location lock', !('locationLock' in allNow) && !('locationSource' in allNow) && /Find my location/.test(refused.error || ''), JSON.stringify(refused));
+    // Esc closes one dialog at a time
+    await closeSheetNow();
+    await t.click('#btn-settings'); await t.sleep(600); await t.clickText('About', '#modal-root'); await t.sleep(400); await t.clickText('Terms of use', '#modal-root'); await t.sleep(500);
+    const dialogs = () => t.js(`document.querySelectorAll('#modal-root .scrim').length`);
+    const esc = async () => { t.wc.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' }); t.wc.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' }); await t.sleep(400); };
+    const d0 = await dialogs(); await esc(); const d1 = await dialogs(); await esc(); const d2 = await dialogs();
+    check('Esc closes the dialog on top only, one at a time', d0 === 2 && d1 === 1 && d2 === 0, `${d0} > ${d1} > ${d2}`);
+    // a measured path: bends are not counted as stops, and it comes back from a GPX file as it was
+    await t.view(-105.5, 39.0, 7); await t.sleep(1500);
+    await t.clickText('Measure', '#chips'); await t.sleep(500);
+    for (const [lo, la] of [[-106.2, 39.3], [-105.8, 38.9], [-105.3, 39.2], [-104.9, 38.8]]) { await t.mapClick(lo, la); await t.sleep(350); }
+    await t.clickText('Done', '#hud'); await t.sleep(500); await t.js(`(() => { document.querySelector('#measure-name').value = 'Smoke path'; })(); 1`); await t.click('#measure-save'); await t.sleep(1200);
+    await t.clickText('Routes', '#chips'); await t.sleep(700);
+    const listed = await t.js(`[...document.querySelectorAll('#sheet .item')].map((e) => e.innerText.replace(/\\n/g, ' / ')).find((x) => /Smoke path/.test(x)) || ''`);
+    check('a measured path with four points is 2 stops in the Routes list', /, 2 stops/.test(listed), listed);
+    for (const f of fs.readdirSync(outDir)) fs.unlinkSync(path.join(outDir, f));
+    await t.clickText('Smoke path', '#sheet'); await t.sleep(1500); await t.click('#btn-export'); await t.sleep(400); await t.clickText('GPX', '.export-menu'); await t.sleep(1200);
+    const gpxFile = path.join(outDir, 'Smoke path.gpx'); check('the route is exported as a GPX file', fs.existsSync(gpxFile), fs.readdirSync(outDir).join(', '));
+    if (fs.existsSync(gpxFile)) {
+      process.env.OM_TEST_OPEN_FILE = gpxFile;
+      await t.clickText('Routes', '#chips'); await t.sleep(700); await t.clickText('Import', '#sheet'); await t.sleep(2000);
+      const two = ((await call('routes:list')).ok || []).filter((r) => r.name === 'Smoke path');
+      const alike = two.length === 2 && two[0].stops.length === 4 && two[1].stops.length === 4 && two[0].stops.every((p, i) => Math.abs(p.lat - two[1].stops[i].lat) < 2e-6 && Math.abs(p.lon - two[1].stops[i].lon) < 2e-6 && !!p.via === !!two[1].stops[i].via && (p.name || '') === (two[1].stops[i].name || '')) && two[0].style === two[1].style && two[0].color === two[1].color && two[0].mode === two[1].mode;
+      check('imported again it is the same route: same points, bends still bends, no made-up names', alike, JSON.stringify(two.map((r) => [r.style, r.mode, r.color, r.stops.map((p) => [p.name || '', !!p.via])])));
+      delete process.env.OM_TEST_OPEN_FILE;
+    }
+    await closeSheetNow();
+    // Reopen after closing an unsaved route, pressed while Measure is on
+    await t.mapClick(-106.0, 39.4, 'right'); await t.sleep(500); await t.clickText('Start a route here', '#context-menu'); await t.sleep(700);
+    await t.mapClick(-105.0, 38.7); await t.sleep(900);
+    await closeSheetNow();
+    await t.clickText('Measure', '#chips'); await t.sleep(600);
+    const offered = await t.js(`!!document.querySelector('.toast-action')`);
+    if (offered) { await t.click('.toast-action'); await t.sleep(1500); }
+    const back = await marks();
+    check('Reopen pressed while Measure is on closes Measure and brings the route back whole', offered && !back.hud && back.sheet && back.routeOn && back.lettered === 2, JSON.stringify({ offered, ...back }));
+    await closeSheetNow(); await t.js(`(() => { const r = document.querySelector('#toasts'); if (r) r.replaceChildren(); })(); 1`);
     check('no renderer errors', t.logs.length === 0, t.logs.slice(0, 3).join(' | '));
+    // Moving the data folder comes last, because the app restarts after it. First a move that cannot be finished, then one that can.
+    const fromDir = (await t.js(`window.om.call('app:info')`)).dataDir; const moveTo = fs.mkdtempSync(path.join(os.tmpdir(), 'om-move-')); const newDir = path.join(moveTo, 'GoSeek Offline Maps');
+    const pinsBefore = ((await call('places:list')).ok || []).length; const routesBefore = ((await call('routes:list')).ok || []).length;
+    fs.mkdirSync(path.join(newDir, 'places.db.moving', 'x'), { recursive: true });
+    const stopped = await call('data:move', moveTo);
+    check('a move of the data folder that cannot be finished says the data is where it was', /your data is where it was/i.test(stopped.error || ''), JSON.stringify(stopped).slice(0, 300));
+    check('and it is: the pins file is still in the old folder and still answers', fs.existsSync(path.join(fromDir, 'places.db')) && !fs.existsSync(path.join(newDir, 'places.db')) && ((await call('routes:list')).ok || []).length === routesBefore);
+    fs.rmSync(path.join(newDir, 'places.db.moving'), { recursive: true, force: true });
+    const moved = await call('data:move', moveTo);
+    check('a move that can be finished takes the pins file, the photos and the maps folder along', !!(moved.ok && moved.ok.restart) && fs.existsSync(path.join(newDir, 'places.db')) && fs.existsSync(path.join(newDir, 'maps')) && !fs.existsSync(path.join(fromDir, 'places.db')), JSON.stringify(moved).slice(0, 300) + ' | ' + (fs.existsSync(newDir) ? fs.readdirSync(newDir).join(', ') : 'no folder') + ` | ${pinsBefore} pins, ${routesBefore} routes`);
   } catch (e) { check('test run completed', false, String(e && e.message ? e.message : e)); }
   done();
 };

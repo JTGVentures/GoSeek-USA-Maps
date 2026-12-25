@@ -78,7 +78,7 @@
       <li><b>Finish setup and pick your maps.</b> Accept the terms, choose your look and units, then tick the states you want, or the whole country. Leave the app open while they download. When a tip about the location button appears, press <b>Set up later</b> unless you want it now. <a href="#start">Getting started</a></li>
       <li><b>Find a place.</b> Type an address, a town, a ZIP code or coordinates in the search box at the top left and pick a result. <a href="#search">Search and addresses</a></li>
       <li><b>Save it as a pin.</b> Click a spot on the map and press <b>Save</b>. Give it a name, an icon and a note. <a href="#pins">Pins, notes and photos</a></li>
-      <li><b>Get directions.</b> Press <b>Routes</b>, type or click your start and finish, and choose Drive, Bike or Walk. Press <b>Add stop</b> for places in between, then <b>Save route</b>. <a href="#directions">Directions and routes</a></li>
+      <li><b>Get directions.</b> Press the blue arrow at the end of the search bar, type or click your start and finish, and choose Drive, Bike or Walk. Press <b>Add stop</b> for places in between, then <b>Save route</b>. <a href="#directions">Directions and routes</a></li>
       <li><b>Go offline.</b> Turn off Wi-Fi. The light at the bottom left of the map says <b>Offline</b> in green, and the map, search, directions and your pins all keep working.</li>
     </ol>
     <div class="tip"><b>Good to do next.</b> Print a map or the turn-by-turn steps to keep on paper (<a href="#capture">Capture a picture</a>), copy your data folder to a spare drive (<a href="#data">Your data and backups</a>), and set up Find my location if you have a USB GPS receiver (<a href="#location">Find my location</a>).</div>
@@ -94,7 +94,7 @@
       <li><b>Maps.</b> Pick some states or the whole country. An estimated size updates as you tick states.</li>
       <li><b>Ready.</b> Opens the map.</li>
     </ol>
-    <figure><img src="{{img:setup-maps}}" alt="The Maps page of setup with states ticked and an estimated download size."><figcaption>The size shown while you choose is an estimate. The exact size is checked and shown before anything downloads.</figcaption></figure>
+    <figure><img src="{{img:setup-maps}}" alt="The Maps page of setup with states ticked and an estimated download size."><figcaption>The size shown while you choose is an estimate. Maps picked in setup start downloading when setup finishes, and the box at the top right of the map shows the exact size and how far it has got. In Settings, Maps the exact size is shown first and nothing downloads until you press Download.</figcaption></figure>
     <p>A starter map of the whole country is built in, so the app is usable right away. Street-level detail, directions and address search need a downloaded map of the area.</p>
     <p>When setup closes, a short tip lights up the location button at the bottom right. It says what the button does and the two ways to be found, and gives you two choices: <b>Set up location now</b> or <b>Set up later</b>. Either choice is fine. Nothing about where you are is looked up until you set a password and turn location on. See <a href="#location">Find my location</a>.</p>
     <div class="tip">You can run setup again any time from <b>Settings, About, Run setup again</b>.</div>
@@ -114,8 +114,18 @@
     <p>The map changes as you zoom. Far out you see the globe and terrain. Closer in come highways, then streets, buildings and places such as fuel, hospitals, food and parks.</p>
     <p>Small letters on the edges of the map, <b>N</b>, <b>E</b>, <b>S</b> and <b>W</b>, show which way is which. Turn the map (hold the right mouse button and drag, or twist with two fingers) and the letters move around the edge with it. Press the compass above the zoom buttons to put north back at the top.</p>
     <p>Hold the mouse over any button for a moment and a small box says what it does.</p>
+    <h3>The quick menu</h3>
+    <p>Right-click the map (press and hold on a touchscreen) for a short menu about that spot:</p>
+    <ul>
+      <li><b>Drop a pin here</b>, or <b>Open this pin</b> and <b>Remove this pin</b> when you clicked one of your pins.</li>
+      <li><b>Start a route here</b> and <b>Route to here</b>. While Directions is open these read <b>Make this the start</b>, <b>Add a stop here</b> and <b>Make this the finish</b>.</li>
+      <li><b>Measure from here</b>.</li>
+      <li><b>Copy coordinates</b> and <b>Center map here</b>.</li>
+    </ul>
     <h3>What the map shows when the app opens</h3>
     <p>The app opens where the map was last looking, so you carry on where you left off. To have it open on the whole country every time instead, go to <b>Settings, Display</b> and under <b>When the app opens</b> choose <b>The whole country</b>. The line under the two choices always says which one is on. With <b>The whole country</b> chosen, the app does not remember where the map was looking.</p>
+    <p>After you use <b>Find my location</b>, the app stops remembering where the map is looking until you close it and open it again. That way the map never reopens on your own position.</p>
+    <p><b>Settings, Display</b> also has the theme (Dark, Light, or Automatic, which follows Windows), miles or kilometers, and how coordinates are written. The sun or moon button at the top right switches between light and dark.</p>
   </section>
 
   <section id="search">
@@ -129,24 +139,29 @@
       <tr><td>A street address</td><td>100 state st, or 300 hudson ave albany</td></tr>
       <tr><td>A street by itself</td><td>madison ave</td></tr>
       <tr><td>Coordinates</td><td>42.6526, -73.7562 or a USNG grid reference</td></tr>
-      <tr><td>One of your pins or routes</td><td>its name, or a word from its note</td></tr>
+      <tr><td>One of your pins</td><td>its name, or a word from its note</td></tr>
+      <tr><td>One of your routes</td><td>its name</td></tr>
+      <tr><td>A state, a large park or a lake</td><td>colorado, or the name of the park or lake</td></tr>
     </table>
+    <p>Click the empty search box to see your last few picks under <b>Recent</b>.</p>
     <h3>How address search works</h3>
     <ul>
       <li>It reads streets and house numbers from the map you downloaded, so it only covers areas you have a street-level map for.</li>
       <li>It looks through all of your maps, wherever the map on screen is looking and however far you are zoomed in or out. The matches nearest the middle of the screen come first.</li>
-      <li>To go straight to another place, add a town, a ZIP code or a state at the end, for example <i>50 2nd ave, watervliet</i> or <i>100 state st, new york</i>. Keep typing and the list narrows.</li>
-      <li>After you download a map, the app reads every street in it once, in the background. That takes about a minute for a state and longer for the whole country, and it carries on where it stopped if you close the app. Until it is done, search covers the part of the map on screen, and <b>Settings, Maps</b> shows how far it has got.</li>
+      <li>To go straight to another place, add a town, a ZIP code or a state at the end, for example <i>50 2nd ave, albany</i> or <i>100 state st, ny</i>. Keep typing and the list narrows. <i>New york</i> after a street means the city first; type <i>ny</i> for the whole state.</li>
+      <li>After you download a map, the app reads every street in it once, in the background. It starts by itself when the download finishes. That takes about a minute for a state and longer for the whole country, and it carries on where it stopped if you close the app. Until it is done, search covers the part of the map on screen and the list fills in by itself as streets are read. <b>Settings, Maps</b> shows how far it has got. Removing or updating a map makes the app read your maps again.</li>
       <li>If you type the wrong kind of street, such as Avenue for Street, the street is still found. Check the name in the list before you pick it.</li>
       <li>Short forms and full words both work: e or East, st or Street, ave or Avenue.</li>
+      <li>An apartment or unit after the street, such as <i>Apt 4</i> or <i>#4</i>, is left out of the search. The map knows buildings, not apartments.</li>
+      <li>A street with a very common word, such as Park or Hill, is found faster with the town or ZIP code added.</li>
       <li>The same street and number can exist in more than one town, for example where a road runs on through several towns. Each one is listed on its own line with its town and ZIP code. The one nearest the town you typed, or nearest the part of the map on screen, comes first.</li>
       <li>A ZIP code you type decides which comes first. A match outside that ZIP code is still listed, with a note such as <i>Outside the 12207 area</i>.</li>
       <li>A match that carries another town's name says how far it is from the town you typed, for example <i>4.9 mi from the center of Albany</i>. Read that line before you pick it.</li>
       <li>The map does not say which street a house number belongs to, so now and then two places in one ZIP code show the same address. The one closest to the street comes first.</li>
-      <li>If nothing is found around the town or ZIP code you typed, the app also looks at the part of the map on screen. A big city's name is often on the mail of places well outside it.</li>
-      <li>Many town names repeat across the country. With no state typed, the app takes the one near the part of the map on screen, then one inside a map you downloaded. Add the state to be sure, for example <i>100 state st, troy, ny</i>.</li>
+      <li>If nothing is found around the town or ZIP code you typed and the map is looking at that same area, the app also looks at the part of the map on screen. A big city's name is often on the mail of places well outside it.</li>
+      <li>Many town names repeat across the country. With no state typed, the app takes the one near the part of the map on screen, then one inside a map you downloaded. Add the state to be sure, for example <i>100 state st, albany, ny</i>.</li>
       <li>If the exact house number is not on the map, the result says so. It either estimates the spot between the nearest numbers or shows the street.</li>
-      <li>The ZIP code shown with an address or a clicked spot is the ZIP code area it falls in. ZIP code areas for the whole United States come with the app, so this works with no download and no internet. A spot outside every area, such as open water, shows the nearest ZIP code marked "near ZIP".</li>
+      <li>The ZIP code shown with an address or a clicked spot is the ZIP code area it falls in. ZIP code areas for the whole United States come with the app, so this works with no download and no internet. A clicked spot outside every area, such as open water, shows no ZIP code. An address in the search list that falls outside every area shows the nearest one, marked "near ZIP".</li>
       <li>ZIP code areas match mailing ZIP codes almost everywhere. A few PO box and single-building ZIP codes have no area, and right on a boundary the line can be slightly off, so check before mailing anything important.</li>
     </ul>
     <p>Click a result to fly there. From its card you can save it as a pin or get directions.</p>
@@ -167,20 +182,20 @@
 
   <section id="directions">
     <h2>Directions and routes</h2>
-    <p>Press the arrow in the search bar to open Directions. With a street-level map downloaded, the route follows the roads and works with no internet.</p>
+    <p>Press the arrow in the search bar to open Directions. With a street-level map downloaded, the route follows the roads and works with no internet. The <b>Routes</b> button at the top lists the routes you have saved, with <b>New route</b> under the list.</p>
     <ol>
       <li><b>Start and finish.</b> Type a place or address in each box and pick from the list, or click the two spots on the map. Clicking one of your pins uses that pin.</li>
       <li><b>Read the answer.</b> You get the travel time, the distance, an arrival time if you leave now, and <b>Steps</b> with every turn by street name. Click a step to see that turn on the map.</li>
       <li><b>Compare other ways.</b> When driving, other courses are drawn faintly with their times. Click one on the map, or pick a course in the panel.</li>
       <li><b>Add stops.</b> Press <b>Add stop</b>, then type it or click the map. A stop is always numbered: 1, 2, 3, in the order you add them. It goes after your other stops and before the finish, and it never takes the place of the start or the finish. Use the arrows to change the order, or the X to remove one.</li>
       <li><b>Adjust the route, if you want to.</b> Most routes never need this. To send part of a route down a road of your choice, press <b>Adjust route</b> at the end of the row under the stops. Each stretch, from one point to the next, then gets a blue dot with arrows on the map and a <b>Bend</b> button in the list. The dots are not stops. Press <b>Bend</b> beside a stretch, it lights up on the map, then click the road it should pass. You can also drag the dot itself. A bent stretch says so in the list, with <b>Put back</b> to undo it. Press <b>Done adjusting</b> and the dots and buttons go away; your changes stay.</li>
-      <li><b>Save it.</b> Press <b>Save route</b>. Saved routes stay on the map and in the Saved list. Saving needs both a start and a finish. Once a route is saved, a <b>Delete</b> button appears beside it.</li>
-      <li><b>Closed it by mistake?</b> If you close a route that was not saved, a note at the bottom of the window offers <b>Reopen</b> for a few seconds. Press it and the route comes back with every stop in place.</li>
+      <li><b>Save it.</b> Press <b>Save route</b>. Saved routes stay on the map and in the Saved list. Saving needs both a start and a finish. Once a route is saved, a trash can button (<b>Delete route</b>) appears beside it.</li>
+      <li><b>Closed it by mistake?</b> If you close a route that was not saved, a note at the bottom of the window offers <b>Reopen</b> for 15 seconds. Press it and the route comes back with every stop in place.</li>
       <li><b>Take it with you.</b> Press <b>Export</b>. This works for a route you just planned and for any saved route you open.</li>
     </ol>
     <figure><img src="{{img:route}}" alt="Directions from one address to another with three ways to go drawn on the map, each with its time. Under the stops are the Add stop, Reverse and Adjust route buttons."></figure>
     <h3>Building a route from the right-click menu</h3>
-    <p>With Routes open, right-click any spot on the map (press and hold on a touchscreen) and choose <b>Make this the start</b>, <b>Add a stop here</b> or <b>Make this the finish</b>. They work in any order, and <b>Add a stop here</b> does exactly what the <b>Add stop</b> button does. Each one only makes its own kind of point: a stop is always a numbered stop, even when the route has no finish yet. Until you choose a finish, its row stays empty and the route is drawn as far as your last stop. To finish at your last stop, press <b>Or end the route at Stop 2</b> (it names your last stop) under the empty Finish row. Choosing a start or a finish again moves it and leaves your stops alone. Removing the start or the finish with its X empties that row; your stops stay stops.</p>
+    <p>With Directions open, right-click any spot on the map (press and hold on a touchscreen) and choose <b>Make this the start</b>, <b>Add a stop here</b> or <b>Make this the finish</b>. They work in any order, and <b>Add a stop here</b> does exactly what the <b>Add stop</b> button does. Each one only makes its own kind of point: a stop is always a numbered stop, even when the route has no finish yet. Until you choose a finish, its row stays empty and the route is drawn as far as your last stop. To finish at your last stop, press <b>Or end the route at Stop 2</b> (it names your last stop) under the empty Finish row. Choosing a start or a finish again moves it and leaves your stops alone. Removing the start or the finish with its X empties that row; your stops stay stops.</p>
     <h3>Export</h3>
     <table>
       <tr><th>Choice</th><th>What you get</th></tr>
@@ -191,13 +206,13 @@
     <h3>Courses</h3>
     <table>
       <tr><th>Course</th><th>What it does</th></tr>
-      <tr><td>Fastest</td><td>The quickest way by road.</td></tr>
+      <tr><td>Fastest</td><td>The quickest way by road. It never shows more time than the other courses.</td></tr>
       <tr><td>Mainly highways</td><td>Stays on freeways and main roads as much as it can.</td></tr>
       <tr><td>Back roads</td><td>Keeps off freeways and uses smaller roads.</td></tr>
       <tr><td>Less traveled</td><td>Avoids freeways and busy main roads. Slower and quieter.</td></tr>
       <tr><td>Draw my own</td><td>You shape the line yourself, on or off the road. Drag the dots, or press <b>Draw path</b> and click it out point by point. Press <kbd>Esc</kbd> or <b>Done drawing</b> to stop.</td></tr>
     </table>
-    <p>Drive, Bike and Walk each use the roads and paths that fit. The courses above apply to driving.</p>
+    <p>Drive, Bike and Walk each use the roads and paths that fit. Mainly highways, Back roads and Less traveled are for driving. Bike and Walk use Fastest or Draw my own.</p>
     <div class="note"><b>Know the limits.</b> Directions are worked out on your computer from map data. There is no live traffic, no road closures and no turn restrictions, and times assume open roads. Treat the route as a plan and follow the signs in front of you.</div>
   </section>
 
@@ -205,7 +220,7 @@
     <h2>Measuring distance</h2>
     <ol>
       <li>Press <b>Measure</b> at the top, or press <kbd>M</kbd>.</li>
-      <li>Click points on the map. Each stretch shows its length, and the bar at the bottom shows the total and the compass bearing.</li>
+      <li>Click points on the map. Each stretch shows its length, and the bar at the bottom shows the total. With two points it also shows the compass bearing. <b>Undo</b> takes back the last point.</li>
       <li>Double-click or press <kbd>Esc</kbd> to stop adding points. Drag any point to adjust it.</li>
       <li>Press <b>Save as route</b> to keep the path, exactly as measured, as a saved route. Give it a name and it appears on the map and under <b>Routes</b>.</li>
       <li>Press <b>Done</b> when you are finished. If you measured two or more points, the app asks whether to save the path first, so a measurement is never lost by accident. Choose <b>Don't save</b> to clear it.</li>
@@ -223,7 +238,7 @@
       <li>Press <b>Save</b> and choose where the file goes.</li>
     </ol>
     <figure><img src="{{img:capture}}" alt="The Capture bar at the top of a dimmed map, with a bright box marking the part to save."></figure>
-    <p>The picture shows the map with your pins and routes, and small letters N, E, S and W on its edges. Panels, buttons and the dots used for editing a route are left out, and nothing else is printed over the map.</p>
+    <p>The picture shows the map with your pins and routes, and small letters N, E, S and W on its edges. Panels, buttons and the dots used for editing a route are left out. A PNG also carries a small map credit in its corner. Nothing else is printed over the map.</p>
     <p>A PDF page has the title and date above the picture and one credit line below it. When you capture from a route's <b>Export</b> menu, the page also shows the route's name, distance and time. The picture is made as large as the page allows. For a full page, use <b>Portrait</b> or <b>Landscape</b>. Press <kbd>Esc</kbd> or <b>Cancel</b> to leave without saving.</p>
   </section>
 
@@ -238,7 +253,8 @@
     <ul>
       <li>You can keep using the map while it downloads.</li>
       <li><b>Pause</b> and <b>Resume</b> pick up where they left off, even after closing the app.</li>
-      <li>To free space, remove a downloaded map from the same page.</li>
+      <li>To free space, remove a downloaded map from the same page. A map that is being updated can be removed once the update is done or canceled.</li>
+      <li><b>Add a map file from disk</b> takes a map file you already have, for example one copied from another computer.</li>
       <li>Directions and address search cover whatever you have downloaded, with no extra download.</li>
     </ul>
     <p>Maps come from OpenStreetMap, rebuilt daily. Each map on the Maps page shows the day you downloaded it and the date of its map data.</p>
@@ -273,7 +289,7 @@
       <li>Press the location button.</li>
       <li>Choose how the app finds you: <b>USB GPS receiver</b> or <b>Wi-Fi</b>.</li>
       <li>Choose how long it stays on: 15 minutes, 1 hour, 4 hours, <b>Custom</b> (any time you type, from 1 minute to 24 hours), or until you turn it off. It starts at 15 minutes every time, so a longer time is always your choice.</li>
-      <li>Type your location password and press <b>Turn on</b>.</li>
+      <li>Type your location password and press <b>Turn on</b>. Right after you set the password or use your recovery code, the app does not ask for it again that one time.</li>
     </ol>
     <figure><img src="{{img:location}}" alt="The Turn on location box with a choice of USB GPS receiver or Wi-Fi, how long to keep it on, and the password."></figure>
     <p>A blue dot shows where you are, with a ring for how sure the fix is. A box above the location button says how you are being found and how long is left. Press <b>Change</b> in that box to switch between USB and Wi-Fi or to change the time. Press <b>Turn off location</b> to stop right away. Turning it on again asks for the password.</p>
@@ -287,7 +303,9 @@
       <li>The location button shows the state: a plain target before setup, a target with a line through it while location is off, and solid blue while it is on.</li>
       <li>With location on, Directions can start from <b>My location</b>.</li>
       <li>Forgot the password? Press the location button, choose <b>Forgot password</b>, type the recovery code and set a new password. You get a new code and the old one stops working.</li>
-      <li>To remove the password and code from this computer, go to <b>Settings, Privacy, Remove location</b>.</li>
+      <li>To change the password, go to <b>Settings, Privacy, Change password</b>. You get a new recovery code with it.</li>
+      <li>To remove the password and code from this computer, go to <b>Settings, Privacy, Remove location</b>. It asks for the password first.</li>
+      <li>After five wrong passwords the app makes you wait before the next try, 30 seconds at first and up to 5 minutes.</li>
     </ul>
     <h3>Setting up a USB GPS receiver</h3>
     <p>The app works with a USB GPS receiver that Windows shows as a COM port and that sends standard GPS text (called NMEA). Most USB GPS receivers do. The receiver we tested the app with is the <b>GlobalSat BU-353N5</b>, a puck on a USB cable with a magnetic base. It worked with GoSeek Offline Maps on Windows.</p>
@@ -318,12 +336,16 @@
       <tr><td>places.db</td><td>Your pins, routes, collections and settings</td></tr>
       <tr><td>photos</td><td>Photos you added to pins</td></tr>
       <tr><td>maps</td><td>Downloaded street-level maps</td></tr>
+      <tr><td>address-cache.db</td><td>The list of streets that address search uses. The app makes it again if it is deleted.</td></tr>
+      <tr><td>error-log.txt</td><td>Notes about errors, if there were any</td></tr>
     </table>
     <ul>
       <li><b>Saving is automatic.</b> Close the app and everything is there when you open it again.</li>
-      <li><b>Back up.</b> Settings, Your data, Back up now copies your pins, routes and photos into a dated folder, for example on an external drive.</li>
-      <li><b>Move the folder.</b> Settings, Your data, Change folder moves everything to another folder or drive and restarts the app.</li>
-      <li><b>Print or share directions.</b> In Directions, press <b>Export</b> and choose <b>Turn-by-turn PDF</b> for every step with its street, distance and coordinates, or <b>GPX file</b> for a GPS unit or another map app.</li>
+      <li><b>Back up.</b> Settings, Your data, Back up now copies your pins, routes and photos into a dated folder, for example on an external drive. Map files are not included, because they can be downloaded again. To keep your maps too, copy the whole data folder with the app closed.</li>
+      <li><b>Move the folder.</b> Settings, Your data, Change folder moves everything to another folder or drive and restarts the app. The app checks for room first. If the move cannot be finished, nothing is changed and your data stays where it was. <b>Open folder</b> shows the folder in Windows.</li>
+      <li><b>A folder on another drive.</b> If your data folder is on a drive that is not plugged in when the app starts, the app says so and waits. Plug the drive in and press <b>Try again</b>.</li>
+      <li><b>Removing the app.</b> The uninstaller shows your data folder and asks whether to delete it. Leave the box empty and your pins, routes, photos and maps are kept, so a later install finds them and opens with them. Tick <b>Also delete my pins, routes, photos and downloaded maps</b> to remove them for good.</li>
+      <li><b>Print or share directions.</b> In Directions, press <b>Export</b> and choose <b>Turn-by-turn PDF</b> for every step with its street, distance and coordinates, or <b>GPX file</b> for a GPS unit or another map app. A GPX file from this app comes back with <b>Import</b> as the same route, with its course, color and bends.</li>
       <li><b>Move pins and routes between apps.</b> The Saved list can export everything as a GPX file and import GPX files.</li>
     </ul>
   </section>
@@ -332,22 +354,23 @@
     <h2>Privacy</h2>
     <ul>
       <li>The map window is blocked from making any internet request. Maps, search, directions and addresses all come from files on your computer.</li>
-      <li>The app connects to the internet for one thing: downloading a map, and only after you press Download.</li>
+      <li>The app uses the internet for maps only, and only when you ask: when you press <b>Check exact size</b>, <b>Download</b> or <b>Update maps</b>, and for the maps you picked in setup.</li>
+      <li>Finding you by Wi-Fi also uses the internet, through Windows, while it is on. A USB GPS receiver does not.</li>
       <li>Find my location is off unless you set it up and turn it on with your password.</li>
       <li>There is no account, no ads and no tracking, and the app does not accept incoming connections.</li>
     </ul>
-    <p>The light at the bottom left tells you whether anything is using the internet. Green <b>Offline</b> means nothing is. Amber means a map download you started is running. Red <b>Online</b> means location is on through Wi-Fi, which uses the internet until you turn location off. With a USB GPS receiver it says <b>GPS on</b> in red, because your position is being read but no internet is used. Click the light to open the Privacy page, which also counts how many internet requests the app has blocked.</p>
+    <p>The light at the bottom left tells you whether anything is using the internet. Green <b>Offline</b> means nothing is. Amber means the app is checking a size, checking for newer maps or downloading a map you asked for. Red <b>Online</b> means location is on through Wi-Fi, which uses the internet until you turn location off. With a USB GPS receiver it says <b>GPS on</b> in red, because your position is being read but no internet is used. Click the light to open the Privacy page, which also counts how many internet requests the app has blocked.</p>
   </section>
 
   <section id="keys">
     <h2>Keyboard and touch</h2>
     <table>
       <tr><th>Key</th><th>What it does</th></tr>
-      <tr><td><kbd>/</kbd> or <kbd>Ctrl</kbd> + <kbd>K</kbd></td><td>Jump to the search bar</td></tr>
+      <tr><td><kbd>/</kbd>, <kbd>Ctrl</kbd> + <kbd>K</kbd> or <kbd>Ctrl</kbd> + <kbd>F</kbd></td><td>Jump to the search bar</td></tr>
       <tr><td><kbd>+</kbd> and <kbd>-</kbd></td><td>Zoom in and out</td></tr>
       <tr><td><kbd>N</kbd></td><td>Point north up</td></tr>
       <tr><td><kbd>M</kbd></td><td>Start or stop measuring</td></tr>
-      <tr><td><kbd>Esc</kbd></td><td>Stop adding points, close a menu, or close the open panel</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Stop adding points, close a menu, or close the open panel. With several dialogs open it closes the one on top.</td></tr>
       <tr><td>Arrow keys and <kbd>Enter</kbd></td><td>Move through search results and pick one</td></tr>
     </table>
     <p>On a touchscreen: pinch to zoom, twist to rotate, and press and hold for the quick menu.</p>
@@ -360,6 +383,7 @@
       <tr><td>The map is blank or plain when zoomed in</td><td>There is no street-level map for that area yet. Download it in Settings, Maps.</td></tr>
       <tr><td>Directions show a straight line</td><td>One of the points is outside your downloaded maps or far from any road. Move the point or download that area.</td></tr>
       <tr><td>An address is not found</td><td>Type more of the street name, or add the town, ZIP code or state. If you downloaded the map a moment ago, give the app a few minutes to read it: <b>Settings, Maps</b> shows how far it has got. Some house numbers are missing from the map data; the street will still be found.</td></tr>
+      <tr><td>The app says your data folder could not be found</td><td>The folder is on a drive that is not plugged in. Plug it in and press <b>Try again</b>. <b>Use the standard folder</b> opens the app with the folder in Documents instead, and the app asks again next time.</td></tr>
       <tr><td>A download stopped</td><td>Open Settings, Maps and press Resume. It continues from where it stopped.</td></tr>
       <tr><td>Location says Windows is not sharing</td><td>Open Windows Settings, Privacy and security, Location. Turn on Location services and let desktop apps use it.</td></tr>
       <tr><td>Something else</td><td>The app keeps a file called error-log.txt in your data folder. It helps when asking for support.</td></tr>

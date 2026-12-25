@@ -111,7 +111,7 @@ CARDS = [
     ('map', 'Built-in routes', 'Fastest, mainly highways, back roads or the less traveled way. Each one is drawn on the map with its time.', '#routes'),
     ('pencil', 'Create your own route', 'Draw the line yourself, on or off the road, or use Adjust route to bend any stretch of a road route.', '#own-route'),
     ('printer', 'Save and export routes', 'Keep routes on the map, print turn-by-turn directions, or hand someone a clean map page.', '#export'),
-    ('ruler', 'Measure distance', 'Click points on the map for the length of each stretch, the total and the bearing.', '#measure'),
+    ('ruler', 'Measure distance', 'Click points on the map for the length of each stretch and the total. Two points also give the bearing.', '#measure'),
     ('search', 'Search and locate', 'Street addresses, towns, ZIP codes and coordinates, found with no internet.', '#search'),
     ('locate', 'Temporary GPS', 'Your position is off until you turn it on with your own password, by Wi-Fi or a USB GPS stick. It turns itself off.', '#location'),
     ('bolt', 'Simple and fast', 'Nothing waits on a server, so the map answers the moment you touch it. Every button says what it does.', '#simple'),
@@ -206,7 +206,7 @@ PAGES['index'] = dict(
         <p class="sec-sub">Saved routes stay on the map and in your Saved list. Open any route and press Export to take it with you.</p>
         <ul class="feat">
           <li><b>{icon('printer')}</b><div><h3>Turn-by-turn PDF</h3><p>Every turn in order, with street names, distances and coordinates, ready to print.</p></div></li>
-          <li><b>{icon('map')}</b><div><h3>A clean map page</h3><p>The map with your route fills the page. Nothing is printed over it, and dark maps print in light colors.</p></div></li>
+          <li><b>{icon('map')}</b><div><h3>A clean map page</h3><p>The map with your route fills the page. Only small compass letters sit on its edges, and dark maps print in light colors.</p></div></li>
           <li><b>{icon('route')}</b><div><h3>GPX file</h3><p>Load the route into a GPS unit or another map app, or bring it back later.</p></div></li>
         </ul>
       </div>
@@ -225,7 +225,7 @@ PAGES['index'] = dict(
         win('capture', 'The Capture bar at the top of a dimmed map, with a bright box marking the part to save.'),
         flip=True, anchor='capture', eyebrow='Capture') + show(
         'Measure distance',
-        '<p class="sec-sub">Press Measure and click points on the map. You get the length of each stretch, the running total and the bearing, in miles or kilometers.</p>' + ul(
+        '<p class="sec-sub">Press Measure and click points on the map. You get the length of each stretch and the running total, in miles or kilometers. Two points also give the bearing.</p>' + ul(
             'Works anywhere on the map, on or off the road',
             'Save the path as a route, exactly as you measured it',
             'Done asks before it clears anything, so a measurement is never lost by accident'),
@@ -270,7 +270,7 @@ PAGES['index'] = dict(
   </section>
 ''' + show(
         'Secure by design, and you can check',
-        '<p class="sec-sub">The app goes online for one thing only: downloading a map when you press the button. It sends nothing about you or your places.</p>' + ul(
+        '<p class="sec-sub">The app goes online for maps only, and only when you ask: to check a size, download a map or update one. It sends nothing about you or your places.</p>' + ul(
             'The map window cannot make internet requests',
             'The app never accepts incoming connections',
             'Your data sits in one folder you can back up or delete',
@@ -293,7 +293,7 @@ PAGES['index'] = dict(
   </section>
 {DOWNLOAD_BAND}''' + faq('Questions',
         ('Which places does it cover?', 'Street-level maps, directions and address search cover the United States: all 50 states, DC, Puerto Rico and the U.S. Virgin Islands. Zoomed out, you can still see the whole globe with countries, cities and terrain.'),
-        ('Does it need the internet at all?', 'Only to download the app and the maps you choose. After that you can stay offline for good. Updating maps later is up to you.'),
+        ('Does it need the internet at all?', 'Only to download the app and the maps you choose. After that you can stay offline for good. Updating maps later is up to you. Finding your location by Wi-Fi is also up to you, and uses the internet while it is on.'),
         ('Do I need the GPS receiver?', 'No. Maps, search, directions and everything else work without it. A receiver only adds your own position on the map, with no internet. The app also works with a standard USB GPS receiver you already own.'),
         ('Is there live traffic, or business hours and reviews?', 'No. Those need a constant internet connection, which is the opposite of what this app is for.'),
         ('Will it run on a Mac, on Linux or on a phone?', 'Windows comes first. Mac and Linux versions are planned after the Windows version is finished.')))
@@ -347,7 +347,7 @@ PAGES['gps'] = dict(
 
   <section class="band tint" id="how">
     <div class="wrap">
-      <div class="sec-head"><h2>Three steps to your position</h2><p class="sec-sub">There is no setup program and no account.</p></div>
+      <div class="sec-head"><h2>Three steps to your position</h2><p class="sec-sub">There is no account. Some receivers need a driver from their maker.</p></div>
       <ol class="steps">
         <li><h3>Plug it in</h3><p>Put the receiver in a USB port and give it a clear view of the sky. The first fix can take a minute or two.</p></li>
         <li><h3>Turn on location</h3><p>Press the location button, pick USB GPS receiver, choose how long to stay on, and type your password.</p></li>
@@ -374,7 +374,7 @@ PAGES['gps'] = dict(
             <tr><th>Needs the internet</th><td>No</td><td>Yes</td></tr>
             <tr><th>What leaves your computer</th><td>Nothing</td><td>Windows sends the list of nearby networks to Microsoft</td></tr>
             <tr><th>Where it works</th><td>Anywhere with a view of the sky</td><td>Near networks Windows knows about</td></tr>
-            <tr><th>Follows you as you move</th><td>Yes, with speed and satellite count</td><td>A position when you ask for it</td></tr>
+            <tr><th>Follows you as you move</th><td>Yes, with speed and satellite count</td><td>A fresh position about once a minute</td></tr>
           </tbody>
         </table>
       </div>
@@ -504,7 +504,7 @@ PAGES['security'] = dict(
   </section>
 ''' + show(
         'Maps that live on your drive',
-        '<p class="sec-sub">The app goes online for one thing only: downloading a map when you press the button. After that, everything is read from your own computer.</p>' + ul(
+        '<p class="sec-sub">The app goes online for maps only, and only when you ask: to check a size, download a map or update one. After that, everything is read from your own computer.</p>' + ul(
             'Street level for all 50 states, with address, town, ZIP code and coordinate search',
             'Driving, biking and walking directions worked out on your computer',
             'The map window is blocked from making any internet request',
@@ -552,7 +552,7 @@ PAGES['security'] = dict(
         <div><b>{icon('bolt')}</b><h3>Fast on ordinary laptops</h3><p>The whole country fits on a normal drive, and the map answers at once because nothing waits on a server.</p></div>
         <div><b>{icon('check')}</b><h3>Tested before every release</h3><p>Each new version is run through an automated test of the real app on a Windows computer before it is published.</p></div>
       </div>
-      <p class="keep">Keep a copy of the installer and a backup of your data folder on a spare drive. With those two things you can set everything up again with no internet.</p>
+      <p class="keep">Keep a copy of the installer and a copy of your whole data folder, maps included, on a spare drive. With those two things you can set everything up again with no internet.</p>
     </div>
   </section>
 
@@ -638,7 +638,7 @@ PAGES['download'] = dict(
   </section>
 ''' + faq('Questions',
         ('Which places does it cover?', 'Street-level maps, directions and address search cover the United States: all 50 states, DC, Puerto Rico and the U.S. Virgin Islands. Zoomed out, you can still see the whole globe with countries, cities and terrain.'),
-        ('Does it need the internet at all?', 'Only to download the app and the maps you choose. After that you can stay offline for good. Updating maps later is up to you.'),
+        ('Does it need the internet at all?', 'Only to download the app and the maps you choose. After that you can stay offline for good. Updating maps later is up to you. Finding your location by Wi-Fi is also up to you, and uses the internet while it is on.'),
         ('How much space do the maps take?', 'The app with its starter map is about 375 MB installed. A few states are usually around 1 GB. The whole United States is roughly 15 to 20 GB. The app shows the size and your free disk space before it downloads anything.'),
         ('Windows says the publisher is unknown. Is that expected?', 'Yes, for now. This early build is not yet signed with a publisher certificate. On the Windows warning, choose More info, then Run anyway. If your PC has Smart App Control turned on, it blocks unsigned apps completely until the signed version is out.'),
         ('Where does the map data come from?', 'Street-level maps come from OpenStreetMap, the open map built by millions of contributors. The starter map and terrain come from Natural Earth. Both are open data.'),

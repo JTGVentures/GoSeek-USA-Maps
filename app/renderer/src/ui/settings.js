@@ -273,7 +273,7 @@ export async function openSettings(startPane = 'maps') {
     pane.replaceChildren(
       h('h3', null, 'How this app stays private'),
       h('div', { class: 'card' }, h('div', { class: 'n' }, 'The map never goes online'), h('div', { class: 's' }, 'Every map tile, label, search result, route and set of directions comes from files on this computer. The map window is blocked from making any internet request at all.')),
-      h('div', { class: 'card' }, h('div', { class: 'n' }, 'One exception, and you start it'), h('div', { class: 's' }, 'Downloading or updating a map connects to a public map server, only after you press the button in Settings. It is a plain download of public map data. Nothing about you, your places or this app is sent, and nothing can reach in through it. As with any download, that server can see your internet address.')),
+      h('div', { class: 'card' }, h('div', { class: 'n' }, 'One exception, and you start it'), h('div', { class: 's' }, 'Downloading or updating a map connects to a public map server, and only when you ask: for the maps you pick in setup, and when you press Check exact size, Download or Update maps in Settings. It is a plain download of public map data. Nothing about you, your places or this app is sent, and nothing can reach in through it. As with any download, that server can see your internet address.')),
       h('div', { class: 'card' }, h('div', { class: 'n' }, 'Nothing can connect in'), h('div', { class: 's' }, 'The app does not listen for connections, has no account, no ads and no usage tracking.')),
       locationCard,
       h('p', null, `Internet requests blocked from the map window since launch: ${info.blockedRequests}.`));
