@@ -144,16 +144,22 @@ function startAddressWorker() {
     if (m.type === 'index') { addressIndex = m.progress || null; return; } // how far the street index has got
     if (addressBusy && addressBusy.id === m.id) { addressBusy.resolve(m.result); addressBusy = null; }
     const waiting = addressOther.get(m.id); if (waiting) { addressOther.delete(m.id); waiting(m.result); }
-    if (addressNext) { addressBusy = addressNext; addressNext = null; addressWorker.postMessage({ type: 'query', id: addressBusy.id, ...addressBusy.q }); }
+    // the question that is waiting goes next only once the one before it has been answered, so no answer is ever left hanging
+    if (!addressBusy && addressNext) { addressBusy = addressNext; addressNext = null; addressWorker.postMessage({ type: 'query', id: addressBusy.id, ...addressBusy.q }); }
   });
-  addressWorker.on('error', (e) => { logError('address search', e); if (addressBusy) addressBusy.resolve({ results: [], more: false }); if (addressNext) addressNext.resolve({ results: [], more: false }); addressBusy = addressNext = null; addressWorker = null; });
+  addressWorker.on('error', (e) => { logError('address search', e); if (addressBusy) addressBusy.resolve({ results: [], more: false }); if (addressNext) addressNext.resolve({ results: [], more: false }); for (const done of addressOther.values()) done(null); addressOther.clear(); addressBusy = addressNext = null; addressWorker = null; addressIndex = null; });
   syncAddressFiles();
 }
 function syncAddressFiles(none) {
-  if (!addressWorker) return;
+  if (!addressWorker) {
+    // a street-level map has just been downloaded or added: its streets are read right away, without waiting for the first search
+    try { if (!none && packs && packs.list().some((p) => p.kind === 'detail' && p.maxZoom >= 14)) startAddressWorker(); } catch { /* the first search starts it */ }
+    return;
+  }
   const detail = none ? [] : packs.list().filter((p) => p.kind === 'detail' && p.maxZoom >= 14);
   addressWorker.postMessage({ type: 'files', paths: detail.map((p) => p.file), zipAreas: !none && fs.existsSync(ZIP_AREAS) ? ZIP_AREAS : null, baseDb: path.join(ASSETS, 'search-base.db'), cacheFile: path.join(store.dataDir, 'address-cache.db'), sigs: detail.map((p) => `${p.id}:${p.bytes}`) });
-  if (!detail.length) addressIndex = null;
+  // until the worker says how far the index has got, it is not reported as finished
+  addressIndex = detail.length ? addressIndex || { done: 0, total: 1 } : null;
 }
 const addressOther = new Map();
 let addressIndex = null; // { done, total } while the street index is being built, null when it is ready
@@ -316,7 +322,7 @@ function handlers() {
     if (t.trim().length < 3) return { results: [], more: false };
     return addressQuery({ text: t, lat: Number(o.lat), lon: Number(o.lon), span: Number(o.span) });
   });
-  h('search:index', () => addressIndex);
+  h('search:index', () => { if (!addressWorker) syncAddressFiles(); return addressIndex; });
 
   h('file:saveText', async ({ title, defaultName, text, extension }) => {
     const r = await dialog.showSaveDialog(win, { title: title || 'Save', defaultPath: defaultName, filters: [{ name: (extension || 'txt').toUpperCase(), extensions: [extension || 'txt'] }] });

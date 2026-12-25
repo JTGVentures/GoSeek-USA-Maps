@@ -12,12 +12,15 @@
 'use strict';
 const { DatabaseSync } = require('node:sqlite');
 
-const SCHEMA = '2';
+const SCHEMA = '3';
 
 class StreetIndex {
   // file: the database file, or null to keep the index in memory. sigs: one text for each map file, which changes when the map does.
   constructor(file, sigs) {
     this.db = new DatabaseSync(file || ':memory:');
+    try { this.setUp(sigs); } catch (e) { try { this.db.close(); } catch { /* not open */ } throw e; } // a damaged file is let go of, so it can be replaced
+  }
+  setUp(sigs) {
     this.db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA cache_size = -24000; CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)');
     this.getM = this.db.prepare('SELECT value FROM meta WHERE key = ?');
     let had = []; try { had = JSON.parse(this.meta('files') || '[]'); } catch { had = []; }
@@ -74,6 +77,13 @@ class StreetIndex {
   count(t, prefix, cap) { return prefix ? this.cntPrefix.get(t, t + '\uffff', cap).c : this.cntExact.get(t, cap).c; }
   // The ids of those names, cap at most.
   idsFor(t, prefix, cap) { return (prefix ? this.idsPrefix.all(t, t + '\uffff', cap) : this.idsExact.all(t, cap)).map((r) => r.id); }
+  // The ids of the names that have the word t (or a word that starts with it) and also every one of the whole words in
+  // others, cap at most. For a word that is in too many names to go through one by one.
+  idsWith(t, prefix, others, cap) {
+    const sql = `SELECT a.id AS id FROM tok a WHERE ${prefix ? 'a.t >= ? AND a.t < ?' : 'a.t = ?'}${others.map(() => ' AND EXISTS (SELECT 1 FROM tok b WHERE b.t = ? AND b.id = a.id)').join('')} LIMIT ?`;
+    const args = prefix ? [t, t + '\uffff', ...others, cap] : [t, ...others, cap];
+    return [...new Set(this.db.prepare(sql).all(...args).map((r) => r.id))];
+  }
   // id -> name for a list of ids.
   namesOf(ids) {
     const out = new Map(); const ask = [];

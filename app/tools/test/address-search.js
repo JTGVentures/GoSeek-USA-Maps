@@ -69,7 +69,8 @@ class Planned extends AddressSearch {
     this.isCovered = covered; this.byTile = made.byTile; this.points = made.points;
   }
   // the made-up map covers the Albany area only
-  raw(z, x, y) { const n = 2 ** z; const lon = ((x + 0.5) / n) * 360 - 180; const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + 0.5)) / n))) * 180) / Math.PI; return this.isCovered && lat > 42.5 && lat < 42.9 && lon > -74.0 && lon < -73.5 ? Buffer.alloc(1) : null; }
+  raw(z, x, y) { const n = 2 ** z; const lon = ((x + 0.5) / n) * 360 - 180; const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + 0.5)) / n))) * 180) / Math.PI; return lat > 42.5 && lat < 42.9 && lon > -74.0 && lon < -73.5 ? Buffer.alloc(1) : null; }
+  covered(lat, lon) { return this.isCovered && super.covered(lat, lon); }
   tileRows(x, y) { const rows = this.byTile.get(x * 65536 + y); return rows ? [...rows.values()].map(({ name, lon, lat }) => [name, lon, lat]) : []; }
   streetLines(x, y, name) { const rows = this.byTile.get(x * 65536 + y); return rows ? [...rows.values()].filter((r) => r.name === name).map((r) => r.line) : []; }
   numbers(x, y) { return this.points.get(x * 65536 + y) || []; }
@@ -152,6 +153,31 @@ function run(assets = path.join(__dirname, '../../assets')) {
     p = bare.parse('100 State Street, Troy', COLORADO); check('with no map of any Troy it means the largest Troy', p.hint && p.hint.town === 'Troy' && p.hint.lon > -90 && p.hint.lon < -80, JSON.stringify(p.hint));
     p = eng.parse('100 State Street, Troy, MI', ALBANY); check('a typed state still decides', p.hint && p.hint.lon > -90 && p.hint.lon < -80, JSON.stringify(p.hint));
     p = eng.parse('100 State Street, Albany', ALBANY); check('Albany near Albany, New York means that Albany', p.hint && Math.abs(p.hint.lat - 42.65) < 0.1, JSON.stringify(p.hint));
+    // 4. text that is still being typed, and an apartment after the street
+    r = ask('300 Hudson Aven', ALBANY); check('the kind of street half typed ("300 Hudson Aven") still finds the address', r[0] && r[0].name === '300 Hudson Avenue', line(r));
+    r = ask('100 State Stree', ALBANY); check('"100 State Stree" finds State Street', near(r[0], 42.650) && r[0].name === '100 State Street', line(r));
+    r = ask('300 Hudson Avenue 1220', ALBANY); check('a ZIP code half typed after the street does not empty the list', r[0] && r[0].name === '300 Hudson Avenue', line(r));
+    r = ask('300 Hudson Avenue Alb', ALBANY); check('a town half typed after the street does not empty the list', r[0] && r[0].name === '300 Hudson Avenue', line(r));
+    r = ask('300 Hudson Avenue Apt 4', ALBANY); check('"300 Hudson Avenue Apt 4": the apartment is left out and the address is found', r[0] && r[0].name === '300 Hudson Avenue', line(r));
+    r = ask('300 Hudson Avenue #4', ALBANY); check('"300 Hudson Avenue #4" is found the same way', r[0] && r[0].name === '300 Hudson Avenue', line(r));
+    p = eng.parse('300 Hudson Avenue 12210', ALBANY); check('a ZIP code typed with no comma leaves the kind of street with the street', p.hint && p.hint.zip === '12210' && p.streetTokens.join(' ') === 'hudson ave', JSON.stringify({ hint: p.hint && p.hint.zip, street: p.streetTokens }));
+    // 5. a word that is in a great many street names: the names are picked by the other typed words as well
+    eng.commonOver = 0; // as if thousands of names held each word
+    r = ask('100 State Street', COLORADO); check('a street with a very common word is still found from far away', r.some((x) => x.name === '100 State Street'), line(r));
+    r = ask('100 State', COLORADO); check('with nothing else typed to pick by, that search goes by what is near, as before', r.length === 0, line(r));
+    eng.commonOver = null;
+    // 6. what was not read is never counted as read
+    const later = new Planned(opts); let on = false; const rawOf = later.raw.bind(later);
+    later.raw = (z, x, y) => (on ? rawOf(z, x, y) : null); // at first no map holds these tiles
+    later.query('100 State Street', { ...ALBANY, budget: 500 }); on = true; // a search looks around Albany and finds no map there; then the map is there
+    while (later.indexStep(50));
+    r = ask('100 State Street', ALBANY, later); check('a place searched before its map was there is still read once the map is', later.complete && near(r[0], 42.650), line(r));
+    const shaky = new Planned(opts); let fails = 3; const rawOk = shaky.raw.bind(shaky);
+    shaky.raw = (z, x, y) => { if (fails > 0) { fails--; shaky.readFailed = true; return null; } shaky.readFailed = false; return rawOk(z, x, y); };
+    let waits = 0; for (let i = 0; i < 400 && shaky.indexStep(20); i++) if (shaky.stalled) waits++;
+    const full = eng.index.db.prepare('SELECT COUNT(*) AS c FROM at').get().c; const got = shaky.index.db.prepare('SELECT COUNT(*) AS c FROM at').get().c;
+    check('a map that cannot be read for a moment is waited for, and nothing is left out', shaky.complete && waits === 3 && got === full, `waits ${waits}, rows ${got} of ${full}`);
+    later.close(); shaky.close();
   } catch (e) { check('the test ran to the end', false, e.stack || e); }
   eng.close(); bare.close(); fresh.close();
   return out;

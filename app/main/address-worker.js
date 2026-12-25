@@ -10,10 +10,11 @@ let files = []; let engine = null; let pumping = false; let told = 0;
 // is waiting for, then the rest of the street index. The main process is told how far the index has got.
 function pump() {
   if (!engine) { pumping = false; return; }
-  let more = false;
-  try { more = engine.pump(35); } catch { more = false; }
+  let more = false; let wait = false;
+  try { more = engine.pump(35); wait = !!engine.stalled; } catch { more = !engine.complete; wait = true; }
   if (!more || Date.now() - told > 1500) { told = Date.now(); parentPort.postMessage({ type: 'index', progress: engine.progress() }); }
-  if (more) setImmediate(pump); else pumping = false;
+  // a map that could not be read just now (its drive dropped out for a moment) is tried again in a while, not given up on
+  if (more) { if (wait) setTimeout(pump, 3000); else setImmediate(pump); } else pumping = false;
 }
 function work() { if (engine && files.length && !pumping) { pumping = true; setImmediate(pump); } }
 

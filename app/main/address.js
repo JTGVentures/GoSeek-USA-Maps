@@ -112,12 +112,18 @@ class AddressSearch {
     return best && bestD < 0.25 ? best : null;
   }
 
-  raw(z, x, y) { for (const f of this.files) { try { const b = f.tile(z, x, y); if (b) return b; } catch { /* next */ } } return null; }
+  // One map tile, or null. readFailed says whether a map could not be read just now (a drive that dropped out for a
+  // moment), so that a tile that was not read is never taken for a tile with no streets.
+  raw(z, x, y) {
+    this.readFailed = false;
+    for (const f of this.files) { try { const b = f.tile(z, x, y); if (b) { this.readFailed = false; return b; } } catch { this.readFailed = true; } }
+    return null;
+  }
 
   // Street names inside one zoom 14 tile, each with a point on the street: [[name, lon, lat]].
-  tileRows(x, y) {
+  tileRows(x, y, given) {
     const rows = [];
-    const buf = this.raw(14, x, y);
+    const buf = given !== undefined ? given : this.raw(14, x, y);
     const layer = buf ? readLayer(buf, 'roads') : null;
     if (layer) {
       const E = layer.extent; const best = new Map();
@@ -135,33 +141,56 @@ class AddressSearch {
     }
     return rows;
   }
-  // Read one zoom 14 tile into the index, unless it is there already. Returns true when it was read now.
+  // Read one zoom 14 tile into the index, unless it is there already. Returns true when it was read now, false when
+  // there was nothing to do, and null when the tile could not be read this time. A tile that no downloaded map holds is
+  // not marked as read, so a map added later is still read there.
   indexTile(x, y) {
     const key = x * 65536 + y;
     if (this.index.isDone(key)) return false;
-    this.index.addTile(key, x, y, this.tileRows(x, y), tokensOf);
+    const buf = this.raw(14, x, y);
+    if (!buf) return this.readFailed ? null : false;
+    let rows;
+    try { rows = this.tileRows(x, y, buf); } catch { rows = []; } // a tile that cannot be made sense of has no streets to list
+    this.index.addTile(key, x, y, rows, tokensOf);
     return true;
   }
   // Fill the index in the background: read tiles for ms milliseconds, going through every tile of every map in turn.
   // It picks up where it stopped, also after the app was closed. Returns true while there is more to read.
+  // A map that cannot be read just now (its drive dropped out) is not skipped: the walk waits (this.stalled is set, and the
+  // caller tries again in a while) and goes on from the same tile. Only a tile that still cannot be read after many tries is left out.
   indexStep(ms = 30) {
     if (this.complete) return false;
-    const started = Date.now(); const w = this.walk; this.index.begin();
-    while (Date.now() - started < ms) {
-      const f = this.files[w.fi]; if (!f) { this.complete = true; break; }
-      const sig = w.sigs[w.fi];
-      if (!w.it) {
-        if (this.index.meta('complete:' + sig) === '1' || !f.walk) { w.fi++; continue; }
-        w.it = f.walk(14, Number(this.index.meta('next:' + sig)) || 0); w.next = null; w.walked = Number(this.index.meta('walked:' + sig)) || 0;
+    const started = Date.now(); const w = this.walk; this.stalled = false; this.index.begin();
+    try {
+      while (Date.now() - started < ms) {
+        const f = this.files[w.fi]; if (!f) { this.complete = true; break; }
+        const sig = w.sigs[w.fi];
+        if (!w.it) {
+          if (this.index.meta('complete:' + sig) === '1' || !f.walk) { w.fi++; continue; }
+          w.it = f.walk(14, Number(this.index.meta('next:' + sig)) || 0); w.next = null; w.walked = Number(this.index.meta('walked:' + sig)) || 0;
+        }
+        let t;
+        if (w.held) { t = { done: false, value: w.held }; w.held = null; }
+        else {
+          try { t = w.it.next(); }
+          catch { // the list of tiles could not be read: start the walk again from the last tile that was saved
+            if (w.next != null) { this.index.setMeta('next:' + sig, w.next); this.index.setMeta('walked:' + sig, w.walked); }
+            w.it = null; w.held = null; w.tries = (w.tries || 0) + 1;
+            if (w.tries > 40) { w.tries = 0; w.fi++; continue; } // this map cannot be read at all: go on with the next one, and try it again next time the app starts
+            this.stalled = true; break;
+          }
+        }
+        if (t.done) { this.index.setMeta('complete:' + sig, '1'); w.it = null; w.tries = 0; w.fi++; continue; }
+        const [x, y, id, n] = t.value;
+        if (x >= 0 && this.indexTile(x, y) === null) {
+          w.tries = (w.tries || 0) + 1;
+          if (w.tries <= 40) { w.held = t.value; this.stalled = true; break; } // try this same tile again in a while
+        }
+        w.tries = 0;
+        w.next = id + 1; w.walked += n; w.done += n;
       }
-      const t = w.it.next();
-      if (t.done) { this.index.setMeta('complete:' + sig, '1'); w.it = null; w.fi++; continue; }
-      const [x, y, id, n] = t.value;
-      if (x >= 0) this.indexTile(x, y);
-      w.next = id + 1; w.walked += n; w.done += n;
-    }
-    if (w.it && w.next != null) { this.index.setMeta('next:' + w.sigs[w.fi], w.next); this.index.setMeta('walked:' + w.sigs[w.fi], w.walked); }
-    this.index.commit();
+      if (w.it && w.next != null) { this.index.setMeta('next:' + w.sigs[w.fi], w.next); this.index.setMeta('walked:' + w.sigs[w.fi], w.walked); }
+    } finally { this.index.commit(); }
     return !this.complete;
   }
 
@@ -253,6 +282,8 @@ class AddressSearch {
     // no commas: see whether the last one to three words name a town, a ZIP code or a state
     for (const n of [4, 3, 2, 1]) {
       if (rawFirst.length - n < 2) continue;
+      // "300 Hudson Avenue 12210": the word before the ZIP code is the kind of street, not the small town called Avenue
+      if (n === 2 && /^\d{5}$/.test(rawFirst[rawFirst.length - 1]) && STREET_WORDS.has(rawFirst[rawFirst.length - 2])) continue;
       const h = place(rawFirst.slice(-n), true);
       if (!h) continue;
       const guess = split(tokensOf(rawFirst.slice(0, -n).join(' ')), h);
@@ -284,12 +315,25 @@ class AddressSearch {
   // more. indexing: how far the street index has got ({ done, total }) while it is not complete.
   query(text, opts = {}) {
     if (!this.files.length) return { results: [], more: false, noMap: true };
+    // an apartment or unit after the street is not part of the address on the map: "300 Hudson Avenue Apt 4", "... #4"
+    text = String(text).replace(/(\S\s*),?\s+(?:(?:apt|apartment|unit|suite|ste)\.?\s*#?|#)\s*(?:\d[a-z0-9-]*|[a-z])(?=\s*(?:,|$))/i, '$1');
     const p = this.parse(text, { lat: opts.lat, lon: opts.lon });
     const ways = [p, ...(p.alts || [])]; // the ways the text can be read, likeliest first
     let last = null;
     for (const w of ways) { last = this.run(w, opts); if (last.results.length || last.more) return last; }
-    // nothing found any way: the kind of street typed may be the wrong one ("ave" for "st"), so look again without it
+    // Nothing found any way. The text may still be on its way to being typed:
+    const typing = [];
     for (const w of ways) {
+      const t = w.streetTokens; const end = t[t.length - 1];
+      // the kind of street half typed ("100 State Stree"): read it as the kind it is the beginning of
+      if (t.length > 1 && end.length > 1 && !SUFFIXES.has(end) && !/\d/.test(end)) for (const short of new Set(Object.keys(SHORT).filter((k) => k.startsWith(end) && SUFFIXES.has(SHORT[k])).map((k) => SHORT[k]))) typing.push({ ...w, streetTokens: [...t.slice(0, -1), short] });
+      // a town or ZIP code half typed after the street ("300 Hudson Avenue 1221"): look for the street on its own meanwhile
+      let cut = -1; for (let i = t.length - 2; i >= 1; i--) if (SUFFIXES.has(t[i])) { cut = i; break; }
+      if (cut > 0) typing.push({ ...w, streetTokens: t.slice(0, cut + 1) });
+    }
+    for (const w of typing) { const r = this.run(w, opts); if (r.results.length || r.more) return r; }
+    // the kind of street typed may be the wrong one ("ave" for "st"), so look again without it
+    for (const w of [...ways, ...typing]) {
       const t = w.streetTokens;
       if (t.length < 2 || !SUFFIXES.has(t[t.length - 1])) continue;
       const r = this.run({ ...w, streetTokens: t.slice(0, -1) }, opts);
@@ -301,7 +345,7 @@ class AddressSearch {
   // The street names that hold every typed word, best match first: [{ id, name, tokens, sc }]. Gives null when the text is
   // too short to pick names by (thousands of names start with "ma"); the search then goes by what is near instead.
   matchNames(q) {
-    const CAP = 2500; let driver = null; let best = Infinity;
+    const CAP = 2500; const common = this.commonOver != null ? this.commonOver : CAP; let driver = null; let best = Infinity;
     q.forEach((t, i) => {
       if (q.length > 1 && (SUFFIXES.has(t) || (t.length < 2 && !/\d/.test(t)))) return; // "st", "ave", "n" are in too many names to pick by
       const prefix = i === q.length - 1 || t.length >= 3 || /^\d+$/.test(t);
@@ -310,9 +354,17 @@ class AddressSearch {
     });
     if (!driver) { const t = q[q.length - 1]; driver = { t, prefix: true }; best = this.index.count(t, true, CAP + 1); }
     if (best === 0) return [];
-    if (best > CAP) return null;
+    let ids;
+    if (best > common) {
+      // A very common word ("park", "hill"): thousands of names hold it. The names are then picked by the other typed words as
+      // well, each as a whole word. When that still leaves too many, or nothing, the search goes by what is near instead.
+      const others = q.filter((t, i) => t !== driver.t && (i < q.length - 1 || SUFFIXES.has(t)) && (t.length > 1 || /\d/.test(t)));
+      if (!others.length) return null;
+      ids = this.index.idsWith(driver.t, driver.prefix, others, CAP + 1);
+      if (!ids.length || ids.length > CAP) return null;
+    } else ids = this.index.idsFor(driver.t, driver.prefix, CAP + 1);
     const out = [];
-    for (const [id, name] of this.index.namesOf(this.index.idsFor(driver.t, driver.prefix, CAP + 1))) {
+    for (const [id, name] of this.index.namesOf(ids)) {
       const tokens = tokensOf(name); const sc = AddressSearch.match(q, tokens);
       if (sc >= 0) out.push({ id, name, tokens, sc });
     }
@@ -342,8 +394,8 @@ class AddressSearch {
     const tiles = this.tilesAround(cwx, cwy, radius, everywhere); const job = this.lastTiles;
     if (job.next == null) job.next = 0;
     const started = Date.now(); this.index.begin();
-    while (job.next < tiles.length && Date.now() - started < budget) { const t = tiles[job.next++]; this.indexTile(t[1], t[2]); }
-    this.index.commit();
+    try { while (job.next < tiles.length && Date.now() - started < budget) { const t = tiles[job.next++]; this.indexTile(t[1], t[2]); } }
+    finally { this.index.commit(); }
     this.region = job.next < tiles.length ? job : null;
     return job.next < tiles.length;
   }
@@ -416,13 +468,21 @@ class AddressSearch {
     // With a house number typed, the same street name can turn up in many towns. The first seven are listed as before;
     // beyond those, up to forty are looked through for the number itself, so the address is found even when its street is not
     // among the nearest of that name. Looking stops after six addresses or a quarter of a second.
-    const lookStart = Date.now(); let addresses = 0;
-    for (const [gi, g] of groups.slice(0, p.number ? 40 : 7).entries()) {
-      let found = [];
-      if (p.number && (gi < 7 ? results.length < 5 : addresses < 6 && Date.now() - lookStart < 250)) found = this.locate(g, p.number, cwx, cwy, zipWanted, townWanted ? townWanted.town : null);
-      if (gi >= 7) found = found.filter((r) => r.kind === 'address' && !r.between);
+    // Every street is looked through by the same rule, nearest first, so a nearer street is never passed over for a farther
+    // one, and a street says it has no house numbers only when it was looked through. With a state typed, streets of the same
+    // name just over the state line are passed over without using up the list.
+    const lookStart = Date.now(); let addresses = 0; let listed = 0;
+    for (const [gi, g] of groups.slice(0, p.number || stateCode ? 40 : 7).entries()) {
+      if (!p.number && listed >= 7) break;
+      let found = []; const first = p.number ? gi < 7 : true;
+      if (p.number) {
+        if (addresses >= 6 || (!first && Date.now() - lookStart >= 250)) { if (first) continue; break; }
+        found = this.locate(g, p.number, cwx, cwy, zipWanted, townWanted ? townWanted.town : null);
+      }
+      if (!first) found = found.filter((r) => r.kind === 'address' && !r.between);
       else if (!found.length) found = [{ kind: 'street', name: g.name, lat: g.near.st.lat, lon: g.near.st.lon, number: null }];
       addresses += found.filter((r) => r.kind === 'address').length;
+      let kept = false;
       for (const r of found) {
         const z = r.z !== undefined ? r.z : this.zipAt(r.lat, r.lon); const lineM = r.lineM; delete r.z; delete r.inZip; delete r.far; delete r.lineM; delete r.order; delete r.groupFar;
         if (stateCode && z && z.place && !z.place.endsWith(', ' + stateCode)) continue; // the typed state rules out look-alike streets next door
@@ -444,8 +504,9 @@ class AddressSearch {
           if (prev) { if (prev.lineM <= lineM) continue; results.splice(results.indexOf(prev.r), 1); }
           byPoint.set(key, { r, lineM });
         }
-        results.push(r);
+        results.push(r); kept = true;
       }
+      if (kept) listed++;
     }
     // exact addresses first, then nearest
     results.sort((a, b) => ((b.kind === 'address') - (a.kind === 'address')));
@@ -472,7 +533,9 @@ class AddressSearch {
         add(x0, x1, y0, y1, !everywhere);
       }
       // two maps can overlap: each tile once
-      for (let i = tiles.length - 1; i >= before; i--) { const k = tiles[i][1] * 65536 + tiles[i][2]; if (seen.has(k)) tiles.splice(i, 1); else seen.add(k); }
+      const once = tiles.slice(0, before);
+      for (let i = before; i < tiles.length; i++) { const k = tiles[i][1] * 65536 + tiles[i][2]; if (!seen.has(k)) { seen.add(k); once.push(tiles[i]); } }
+      tiles.length = 0; for (const t of once) tiles.push(t);
     }
     tiles.sort((a, b) => a[0] - b[0]);
     if (tiles.length > MAX_TILES) tiles.length = MAX_TILES;
@@ -589,11 +652,12 @@ class AddressSearch {
   // Background work for ms milliseconds: first the tiles a search is waiting for, then the rest of the index.
   // Returns true while there is more to do.
   pump(ms = 40) {
+    this.stalled = false;
     const job = this.region;
     if (job && job.next < job.tiles.length) {
       const started = Date.now(); this.index.begin();
-      while (job.next < job.tiles.length && Date.now() - started < ms) { const t = job.tiles[job.next++]; this.indexTile(t[1], t[2]); }
-      this.index.commit();
+      try { while (job.next < job.tiles.length && Date.now() - started < ms) { const t = job.tiles[job.next++]; this.indexTile(t[1], t[2]); } }
+      finally { this.index.commit(); }
       if (job.next >= job.tiles.length) this.region = null;
       return true;
     }

@@ -12,7 +12,8 @@ let seq = 0;
 const input = () => $('#search-input');
 const panel = () => $('#results');
 
-export function hideResults() { panel().hidden = true; clear(panel()); items = []; active = -1; }
+// Closing the list also stops a search that is still asking for more, so the list never comes back by itself.
+export function hideResults() { seq++; panel().hidden = true; clear(panel()); items = []; active = -1; }
 export function clearSearch() { input().value = ''; $('#btn-clear').hidden = true; hideResults(); }
 
 function choose(item) {
@@ -88,27 +89,36 @@ async function run() {
   try { found = await api('search:query', text, { lat: c.lat, lon: c.lng, limit: 8 }); } catch (e) { console.warn(e); }
   if (my !== seq) return;
   const places = found.map((r) => ({ type: 'result', result: r }));
+  let shown = null;
   const show = (addresses, pending, indexing) => {
     // a typed house number means an address is wanted: those go first
     const numbered = /^\s*\d+[a-z]?\s+\S/i.test(text);
     const a = addresses.map((r) => ({ type: 'result', result: r }));
-    items = (numbered ? [...out, ...a, ...places] : [...out, ...places.slice(0, a.length ? 5 : 8), ...a]).slice(0, 10);
-    active = items.length ? 0 : -1;
+    const next = (numbered ? [...out, ...a, ...places] : [...out, ...places.slice(0, a.length ? 5 : 8), ...a]).slice(0, 10);
     const reading = indexing && indexing.total ? `No matches yet. Still reading your maps: ${Math.min(99, Math.floor((indexing.done / indexing.total) * 100))}%` : null;
-    render(null, pending ? 'Looking through the streets on this part of the map' : app.packs.some((p) => p.kind === 'detail') ? (reading || 'No matches') : 'No matches. Street addresses need a street-level map: Settings, Maps.');
+    const note = pending ? 'Looking through the streets on this part of the map' : app.packs.some((p) => p.kind === 'detail') ? (reading || 'No matches') : 'No matches. Street addresses need a street-level map: Settings, Maps.';
+    // asked again with nothing new: the list is left as it is, with the row picked by the arrow keys still picked
+    const now = JSON.stringify([next.map((it) => (it.type === 'place' ? 'p' + it.place.id : it.type === 'route' ? 'r' + it.route.id : `${it.result.kind}|${it.result.id || ''}|${it.result.name}|${it.result.admin || ''}`)), next.length ? '' : note]);
+    if (now === shown && !panel().hidden) return;
+    shown = now; items = next; active = items.length ? 0 : -1;
+    render(null, note);
   };
   show([], false);
   // street addresses come from the downloaded map; a large area is read in steps, so ask again while it is still reading
   if (text.length < 3 || coords) return;
   // the part of the map on screen is searched, so a zoomed-out map means more to read: keep asking until it has all been read
-  const span = viewSpan();
-  for (let round = 0; round < 240; round++) {
+  // While the app is still reading the streets of a newly downloaded map, the same question is asked again every little
+  // while, so the list fills in by itself as the streets are read.
+  const span = viewSpan(); const began = Date.now();
+  for (let round = 0; ; round++) {
     let res;
     try { res = await api('search:address', text, { lat: c.lat, lon: c.lng, span }); } catch (e) { return; }
     if (my !== seq || !res || res.stale) return;
-    show(res.results || [], !!res.more && !(res.results || []).length, res.indexing);
-    if (!res.more) return;
-    await new Promise((r) => setTimeout(r, 220));
+    const reading = !!(res.indexing && res.indexing.total);
+    const last = (!res.more && !reading) || Date.now() - began > 30 * 60000;
+    show(res.results || [], !last && !!res.more && !(res.results || []).length, res.indexing);
+    if (last) return;
+    await new Promise((r) => setTimeout(r, res.more && round < 240 ? 220 : 2000));
     if (my !== seq) return;
   }
 }
